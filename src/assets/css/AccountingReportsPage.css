@@ -1,10 +1,18 @@
 .reports-page {
+  /* Identidad cromática de cada reporte. Los rediseños de los resultados la reutilizan con var(--report-tone) */
+  --report-tone-daily-journal: var(--color-accent);
+  --report-tone-general-ledger: #4a6fa5;
+  --report-tone-trial-balance: var(--color-success);
+
+  /* El diseño responde al ancho real del contenido, no al de la ventana */
+  container: reports / inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 1.5rem;
 }
 
+/* Encabezado de la página */
 .reports-header {
   display: flex;
   flex-wrap: wrap;
@@ -42,35 +50,108 @@
   color: var(--color-text-secondary);
 }
 
+/* Contenedor principal: las pestañas se integran en su borde superior */
 .reports-card {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1.4rem;
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-card);
 }
 
-.reports-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+/* Pestañas de reportes */
+.reports-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-/* Filtros */
+.reports-tab-daily-journal,
+.reports-panel-daily-journal {
+  --report-tone: var(--report-tone-daily-journal);
+}
+
+.reports-tab-general-ledger,
+.reports-panel-general-ledger {
+  --report-tone: var(--report-tone-general-ledger);
+}
+
+.reports-tab-trial-balance,
+.reports-panel-trial-balance {
+  --report-tone: var(--report-tone-trial-balance);
+}
+
+.reports-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: -1px;
+  padding: 0.8rem 1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.reports-tab svg {
+  flex-shrink: 0;
+  color: var(--report-tone);
+}
+
+.reports-tab:hover {
+  background: color-mix(in srgb, var(--report-tone) 6%, var(--color-surface-raised));
+  color: var(--color-text-primary);
+}
+
+.reports-tab[aria-selected='true'] {
+  border-bottom-color: var(--report-tone);
+  background: color-mix(in srgb, var(--report-tone) 10%, var(--color-surface-raised));
+  color: var(--color-text-primary);
+}
+
+.reports-tab:focus-visible,
+.reports-icon-button:focus-visible,
+.reports-retry:focus-visible,
+.reports-link:focus-visible {
+  outline: 2px solid var(--color-highlight);
+  outline-offset: -2px;
+}
+
+.reports-icon-button:focus-visible,
+.reports-retry:focus-visible,
+.reports-link:focus-visible {
+  outline-offset: 2px;
+}
+
+/* Panel del reporte seleccionado: filtros y resultados */
+.reports-panel {
+  --report-tone-soft: color-mix(in srgb, var(--report-tone) 12%, var(--color-surface-raised));
+  --report-tone-ink: color-mix(in srgb, var(--report-tone) 55%, var(--color-text-primary));
+
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  padding: 1.25rem 1.4rem 1.4rem;
+}
+
+/* Filtros: anchos proporcionales a su contenido, sin estirarse al ancho completo */
 .reports-filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  align-items: end;
-  gap: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
 }
 
 .reports-filter {
@@ -78,6 +159,15 @@
   flex-direction: column;
   gap: 0.4rem;
   min-width: 0;
+}
+
+.reports-filter-date {
+  flex: 0 0 10.5rem;
+}
+
+.reports-filter-account {
+  flex: 0 1 20rem;
+  min-width: 12rem;
 }
 
 .reports-filter label {
@@ -90,10 +180,150 @@
   width: 100%;
 }
 
-.reports-actions {
+.reports-filter .p-inputtext,
+.reports-filter .p-select {
+  min-height: 2.75rem;
+}
+
+.reports-filter-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Botones de solo ícono */
+.reports-icon-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.reports-icon-button:hover:not(:disabled) {
+  border-color: var(--color-text-secondary);
+  background: var(--color-background);
+}
+
+.reports-icon-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.reports-icon-button-primary {
+  border-color: transparent;
+  background: var(--color-text-primary);
+  color: var(--color-text-on-dark);
+}
+
+.reports-icon-button-primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--color-text-primary-hover);
+}
+
+/* Descarga: tinte del reporte con ícono oscurecido para mantener el contraste */
+.reports-icon-button-export {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-color: transparent;
+  background: var(--report-tone-soft);
+  color: var(--report-tone-ink);
+}
+
+.reports-icon-button-export:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--report-tone) 22%, var(--color-surface-raised));
+}
+
+.reports-icon-button.is-busy:disabled {
+  cursor: progress;
+}
+
+/* Mientras se descarga, el ícono se reemplaza por un indicador de carga */
+.reports-icon-button.is-busy svg {
+  opacity: 0;
+}
+
+.reports-icon-button.is-busy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 1rem;
+  height: 1rem;
+  margin: auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: reports-spin 0.7s linear infinite;
+}
+
+@keyframes reports-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Resultados: cabecera común y contenido del reporte */
+.reports-results {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
+  animation: reports-fade-in 0.18s ease;
+}
+
+@keyframes reports-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.reports-results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.reports-results-heading {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  min-width: 0;
+}
+
+.reports-results-heading h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--color-text-primary);
+}
+
+.reports-count {
+  padding: 0.12rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--report-tone) 35%, transparent);
+  border-radius: 999px;
+  background: var(--report-tone-soft);
+  color: var(--report-tone-ink);
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 /* Estados */
@@ -162,13 +392,7 @@
   cursor: pointer;
 }
 
-.reports-retry:focus-visible,
-.reports-link:focus-visible {
-  outline: 2px solid var(--color-highlight);
-  outline-offset: 2px;
-}
-
-/* Tablas */
+/* Tablas (Libro Diario y Libro Mayor; su rediseño interno se hace en issues aparte) */
 .reports-entry {
   font-weight: 650;
   color: var(--color-text-primary);
@@ -226,9 +450,10 @@
   text-align: right;
 }
 
+/* La columna Saldo usa el tono del reporte; es un color opaco, así el encabezado fijo no deja ver las filas */
 .reports-trial-th-balance,
 .reports-trial-balance {
-  background: var(--color-accent-background);
+  background: var(--report-tone-soft);
 }
 
 .reports-trial-account {
@@ -330,5 +555,76 @@
   .reports-trial-amount {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+}
+
+/* Contenido angosto: pestañas repartidas y filtros en filas */
+@container reports (max-width: 46rem) {
+  .reports-tabs {
+    padding: 0 0.5rem;
+  }
+
+  .reports-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding-inline: 0.5rem;
+  }
+
+  .reports-tab-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .reports-panel {
+    padding: 1rem;
+  }
+
+  .reports-filter-account {
+    flex: 1 1 100%;
+  }
+
+  .reports-filter-date {
+    flex: 1 1 9rem;
+  }
+
+  .reports-filter-actions {
+    margin-left: auto;
+  }
+}
+
+/* Muy angosto: las pestañas inactivas quedan solo con el ícono; el nombre sigue disponible para lectores de pantalla */
+@container reports (max-width: 26rem) {
+  .reports-tab[aria-selected='false'] {
+    flex: 0 0 auto;
+    padding-inline: 0.85rem;
+  }
+
+  .reports-tab[aria-selected='false'] .reports-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .reports-tab[aria-selected='true'] {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reports-tab,
+  .reports-icon-button {
+    transition: none;
+  }
+
+  .reports-results,
+  .reports-icon-button.is-busy::after {
+    animation: none;
   }
 }

@@ -8,9 +8,7 @@
       </div>
     </header>
 
-    <section class="reports-card" aria-labelledby="reports-title">
-      <h2 id="reports-title" class="reports-sr-only">Reporte contable</h2>
-
+    <section class="reports-card" aria-label="Reporte contable">
       <div v-if="!activeCompany" class="reports-empty">
         <span class="reports-empty-icon" aria-hidden="true"><Building2 :size="26" /></span>
         <p class="reports-empty-title">Seleccioná una compañía para consultar sus libros y balances.</p>
@@ -18,115 +16,152 @@
       </div>
 
       <template v-else>
-        <form class="reports-filters" @submit.prevent="loadReport">
-          <div class="reports-filter">
-            <label for="reports-type">Reporte</label>
-            <Select v-model="reportType" class="reports-input" input-id="reports-type" :options="reportOptions" option-label="label" option-value="value" @change="changeReport" />
-          </div>
-          <div v-if="reportType === 'general-ledger'" class="reports-filter">
-            <label for="reports-account">Cuenta</label>
-            <Select v-model="accountId" class="reports-input" input-id="reports-account" :options="accountOptions" option-label="label" option-value="value" placeholder="Seleccioná una cuenta" filter :loading="isLoadingAccounts" :disabled="isLoadingAccounts" />
-          </div>
-          <div class="reports-filter">
-            <label for="reports-date-from">Desde</label>
-            <InputText id="reports-date-from" v-model="filters.accounting_date_from" class="reports-input" type="date" />
-          </div>
-          <div class="reports-filter">
-            <label for="reports-date-to">Hasta</label>
-            <InputText id="reports-date-to" v-model="filters.accounting_date_to" class="reports-input" type="date" />
-          </div>
-          <div class="reports-actions">
-            <Button type="submit" :disabled="isLoading">
-              <Search :size="16" aria-hidden="true" /> Buscar
-            </Button>
-            <Button type="button" label="Limpiar" severity="secondary" outlined :disabled="isLoading" @click="clearFilters" />
-            <Button type="button" severity="secondary" outlined :disabled="isLoading || isExporting || (reportType === 'general-ledger' && !accountId)" :loading="isExporting" @click="exportReport">
-              <Download :size="16" aria-hidden="true" /> {{ isExporting ? 'Descargando...' : 'Descargar CSV' }}
-            </Button>
-          </div>
-        </form>
-
-        <div v-if="reportType === 'general-ledger'" class="reports-account-state">
-          <p v-if="isLoadingAccounts" class="reports-state" role="status">Cargando cuentas...</p>
-          <div v-else-if="accountsError" class="reports-message reports-message-error" role="alert">
-            {{ accountsError }}
-            <button type="button" class="reports-retry" @click="loadAccounts">Reintentar</button>
-          </div>
-          <p v-else-if="accounts.length === 0" class="reports-state">
-            No hay cuentas disponibles para consultar el Libro Mayor.
-            <RouterLink to="/accounting/chart-of-accounts" class="reports-link">Ir a Plan de cuentas</RouterLink>
-          </p>
-          <p v-else-if="!accountId" class="reports-state">Seleccioná una cuenta y luego Buscar para consultar su Libro Mayor.</p>
+        <div class="reports-tabs" role="tablist" aria-label="Reportes contables" @keydown="handleTabKeydown">
+          <button
+            v-for="report in reportOptions"
+            :id="`reports-tab-${report.value}`"
+            :key="report.value"
+            type="button"
+            role="tab"
+            :class="['reports-tab', `reports-tab-${report.value}`]"
+            :aria-selected="reportType === report.value"
+            aria-controls="reports-panel"
+            :tabindex="reportType === report.value ? 0 : -1"
+            @click="selectReport(report.value)"
+          >
+            <component :is="report.icon" :size="17" aria-hidden="true" />
+            <span class="reports-tab-label">{{ report.label }}</span>
+          </button>
         </div>
 
-        <p v-if="exportError" class="reports-message reports-message-error" role="alert">{{ exportError }}</p>
+        <div id="reports-panel" :class="['reports-panel', `reports-panel-${reportType}`]" role="tabpanel" :aria-labelledby="`reports-tab-${reportType}`">
+          <form class="reports-filters" @submit.prevent="loadReport">
+            <div v-if="reportType === 'general-ledger'" class="reports-filter reports-filter-account">
+              <label for="reports-account">Cuenta</label>
+              <Select v-model="accountId" class="reports-input" input-id="reports-account" :options="accountOptions" option-label="label" option-value="value" placeholder="Seleccioná una cuenta" filter :loading="isLoadingAccounts" :disabled="isLoadingAccounts" />
+            </div>
+            <div class="reports-filter reports-filter-date">
+              <label for="reports-date-from">Desde</label>
+              <InputText id="reports-date-from" v-model="filters.accounting_date_from" class="reports-input" type="date" />
+            </div>
+            <div class="reports-filter reports-filter-date">
+              <label for="reports-date-to">Hasta</label>
+              <InputText id="reports-date-to" v-model="filters.accounting_date_to" class="reports-input" type="date" />
+            </div>
+            <div class="reports-filter-actions">
+              <button v-tooltip.top="'Buscar'" type="submit" class="reports-icon-button reports-icon-button-primary" aria-label="Buscar" :disabled="isLoading">
+                <Search :size="18" aria-hidden="true" />
+              </button>
+              <button v-tooltip.top="'Limpiar filtros'" type="button" class="reports-icon-button" aria-label="Limpiar filtros" :disabled="isLoading" @click="clearFilters">
+                <Eraser :size="18" aria-hidden="true" />
+              </button>
+            </div>
+          </form>
 
-        <p v-if="isLoading" class="reports-state" role="status">Cargando reporte...</p>
+          <div :key="reportType" class="reports-results">
+            <div class="reports-results-header">
+              <div class="reports-results-heading">
+                <h2>{{ currentReport.title }}</h2>
+                <span v-if="resultCount !== null" class="reports-count" role="status">
+                  {{ resultCount }} {{ resultCount === 1 ? currentReport.unit[0] : currentReport.unit[1] }}
+                </span>
+              </div>
+              <button
+                v-tooltip.top="isExporting ? 'Descargando...' : 'Descargar CSV'"
+                type="button"
+                :class="['reports-icon-button', 'reports-icon-button-export', { 'is-busy': isExporting }]"
+                :aria-label="`Descargar CSV de ${currentReport.label}`"
+                :aria-busy="isExporting"
+                :disabled="isLoading || isExporting || (reportType === 'general-ledger' && !accountId)"
+                @click="exportReport"
+              >
+                <Download :size="18" aria-hidden="true" />
+              </button>
+            </div>
 
-        <div v-else-if="reportError" class="reports-message reports-message-error" role="alert">
-          {{ reportError }}
-          <button type="button" class="reports-retry" @click="loadReport">Reintentar</button>
-        </div>
+            <div v-if="reportType === 'general-ledger'" class="reports-account-state">
+              <p v-if="isLoadingAccounts" class="reports-state" role="status">Cargando cuentas...</p>
+              <div v-else-if="accountsError" class="reports-message reports-message-error" role="alert">
+                {{ accountsError }}
+                <button type="button" class="reports-retry" @click="loadAccounts">Reintentar</button>
+              </div>
+              <p v-else-if="accounts.length === 0" class="reports-state">
+                No hay cuentas disponibles para consultar el Libro Mayor.
+                <RouterLink to="/accounting/chart-of-accounts" class="reports-link">Ir a Plan de cuentas</RouterLink>
+              </p>
+              <p v-else-if="!accountId" class="reports-state">Seleccioná una cuenta y luego Buscar para consultar su Libro Mayor.</p>
+            </div>
 
-        <DataTable v-else-if="reportType === 'daily-journal'" :value="dailyJournalRows" data-key="id" row-group-mode="subheader" group-rows-by="entry_number" scrollable>
-          <template #empty>No hay asientos para el período seleccionado.</template>
-          <template #groupheader="{ data }">
-            <span class="reports-entry">Asiento N.º {{ data.entry_number }} · {{ formatDate(data.accounting_date) }} · {{ data.entry_description }}</span>
-          </template>
-          <Column field="entry_number" />
-          <Column header="Cuenta">
-            <template #body="{ data }">{{ data.account_code }} · {{ data.account_name }}</template>
-          </Column>
-          <Column header="Debe" header-class="reports-amount-header">
-            <template #body="{ data }"><span class="reports-amount">{{ data.debit }}</span></template>
-          </Column>
-          <Column header="Haber" header-class="reports-amount-header">
-            <template #body="{ data }"><span class="reports-amount">{{ data.credit }}</span></template>
-          </Column>
-        </DataTable>
+            <p v-if="exportError" class="reports-message reports-message-error" role="alert">{{ exportError }}</p>
 
-        <DataTable v-else-if="reportType === 'general-ledger' && !isLoadingAccounts && !accountsError && accounts.length > 0 && accountId" :value="rows" scrollable>
-          <template #empty>La cuenta no tiene movimientos en el período seleccionado.</template>
-          <Column header="Fecha">
-            <template #body="{ data }">{{ formatDate(data.accounting_date) }}</template>
-          </Column>
-          <Column field="entry_number" header="Asiento" />
-          <Column field="description" header="Concepto" />
-          <Column header="Debe" header-class="reports-amount-header">
-            <template #body="{ data }"><span class="reports-amount">{{ data.debit }}</span></template>
-          </Column>
-          <Column header="Haber" header-class="reports-amount-header">
-            <template #body="{ data }"><span class="reports-amount">{{ data.credit }}</span></template>
-          </Column>
-          <Column header="Saldo" header-class="reports-amount-header">
-            <template #body="{ data }"><span class="reports-amount">{{ data.balance }}</span></template>
-          </Column>
-        </DataTable>
+            <p v-if="isLoading" class="reports-state" role="status">Cargando reporte...</p>
 
-        <div v-else-if="reportType === 'trial-balance'" class="reports-trial">
-          <p v-if="rows.length === 0" class="reports-state">No hay cuentas con movimientos en el período seleccionado.</p>
-          <div v-else class="reports-trial-scroll">
-            <table class="reports-trial-table">
-              <thead>
-                <tr>
-                  <th class="reports-trial-th reports-trial-th-account">Cuenta</th>
-                  <th class="reports-trial-th reports-trial-th-amount">Debe</th>
-                  <th class="reports-trial-th reports-trial-th-amount">Haber</th>
-                  <th class="reports-trial-th reports-trial-th-amount reports-trial-th-balance">Saldo</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in rows" :key="row.account" class="reports-trial-row">
-                  <td class="reports-trial-td reports-trial-account" data-label="Cuenta">
-                    <span class="reports-trial-name">{{ row.name }}</span>
-                    <span class="reports-trial-code">{{ row.code }}</span>
-                  </td>
-                  <td class="reports-trial-td reports-trial-amount" data-label="Debe">{{ row.total_debit }}</td>
-                  <td class="reports-trial-td reports-trial-amount" data-label="Haber">{{ row.total_credit }}</td>
-                  <td class="reports-trial-td reports-trial-amount reports-trial-balance" data-label="Saldo">{{ row.balance }}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div v-else-if="reportError" class="reports-message reports-message-error" role="alert">
+              {{ reportError }}
+              <button type="button" class="reports-retry" @click="loadReport">Reintentar</button>
+            </div>
+
+            <DataTable v-else-if="reportType === 'daily-journal'" :value="dailyJournalRows" data-key="id" row-group-mode="subheader" group-rows-by="entry_number" scrollable>
+              <template #empty>No hay asientos para el período seleccionado.</template>
+              <template #groupheader="{ data }">
+                <span class="reports-entry">Asiento N.º {{ data.entry_number }} · {{ formatDate(data.accounting_date) }} · {{ data.entry_description }}</span>
+              </template>
+              <Column field="entry_number" />
+              <Column header="Cuenta">
+                <template #body="{ data }">{{ data.account_code }} · {{ data.account_name }}</template>
+              </Column>
+              <Column header="Debe" header-class="reports-amount-header">
+                <template #body="{ data }"><span class="reports-amount">{{ data.debit }}</span></template>
+              </Column>
+              <Column header="Haber" header-class="reports-amount-header">
+                <template #body="{ data }"><span class="reports-amount">{{ data.credit }}</span></template>
+              </Column>
+            </DataTable>
+
+            <DataTable v-else-if="reportType === 'general-ledger' && !isLoadingAccounts && !accountsError && accounts.length > 0 && accountId" :value="rows" scrollable>
+              <template #empty>La cuenta no tiene movimientos en el período seleccionado.</template>
+              <Column header="Fecha">
+                <template #body="{ data }">{{ formatDate(data.accounting_date) }}</template>
+              </Column>
+              <Column field="entry_number" header="Asiento" />
+              <Column field="description" header="Concepto" />
+              <Column header="Debe" header-class="reports-amount-header">
+                <template #body="{ data }"><span class="reports-amount">{{ data.debit }}</span></template>
+              </Column>
+              <Column header="Haber" header-class="reports-amount-header">
+                <template #body="{ data }"><span class="reports-amount">{{ data.credit }}</span></template>
+              </Column>
+              <Column header="Saldo" header-class="reports-amount-header">
+                <template #body="{ data }"><span class="reports-amount">{{ data.balance }}</span></template>
+              </Column>
+            </DataTable>
+
+            <div v-else-if="reportType === 'trial-balance'" class="reports-trial">
+              <p v-if="rows.length === 0" class="reports-state">No hay cuentas con movimientos en el período seleccionado.</p>
+              <div v-else class="reports-trial-scroll">
+                <table class="reports-trial-table">
+                  <thead>
+                    <tr>
+                      <th class="reports-trial-th reports-trial-th-account">Cuenta</th>
+                      <th class="reports-trial-th reports-trial-th-amount">Debe</th>
+                      <th class="reports-trial-th reports-trial-th-amount">Haber</th>
+                      <th class="reports-trial-th reports-trial-th-amount reports-trial-th-balance">Saldo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in rows" :key="row.account" class="reports-trial-row">
+                      <td class="reports-trial-td reports-trial-account" data-label="Cuenta">
+                        <span class="reports-trial-name">{{ row.name }}</span>
+                        <span class="reports-trial-code">{{ row.code }}</span>
+                      </td>
+                      <td class="reports-trial-td reports-trial-amount" data-label="Debe">{{ row.total_debit }}</td>
+                      <td class="reports-trial-td reports-trial-amount" data-label="Haber">{{ row.total_credit }}</td>
+                      <td class="reports-trial-td reports-trial-amount reports-trial-balance" data-label="Saldo">{{ row.balance }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       </template>
@@ -139,22 +174,25 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Building2, ChartColumn, Download, Search } from '@lucide/vue'
-import Button from 'primevue/button'
+import { BookMarked, BookOpen, Building2, ChartColumn, Download, Eraser, Scale, Search } from '@lucide/vue'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
+import Tooltip from 'primevue/tooltip'
 import { exportDailyJournal, exportGeneralLedger, exportTrialBalance, getAccounts, getDailyJournal, getGeneralLedger, getTrialBalance } from '../../services/accounting.service'
 import { clearSession } from '../../services/session.service'
 import BackLink from '../../components/BackLink.vue'
 import { activeCompany } from '../../stores/company.store'
 import '../../assets/css/AccountingReportsPage.css'
 
+// Registro local de la directiva: evita tocar main.js
+const vTooltip = Tooltip
+
 const reportOptions = [
-  { label: 'Libro Diario', value: 'daily-journal' },
-  { label: 'Libro Mayor', value: 'general-ledger' },
-  { label: 'Sumas y Saldos', value: 'trial-balance' }
+  { label: 'Libro Diario', value: 'daily-journal', icon: BookOpen, title: 'Asientos contables', unit: ['asiento', 'asientos'] },
+  { label: 'Libro Mayor', value: 'general-ledger', icon: BookMarked, title: 'Movimientos de la cuenta', unit: ['movimiento', 'movimientos'] },
+  { label: 'Sumas y Saldos', value: 'trial-balance', icon: Scale, title: 'Saldos por cuenta', unit: ['cuenta', 'cuentas'] }
 ]
 
 const router = useRouter()
@@ -179,6 +217,15 @@ const backTarget = computed(() => {
   const previousRoute = router.resolve(previous)
   if (previousRoute.path === route.path || !previousRoute.matched.some((record) => record.meta.requiresAuth)) return '/home'
   return { path: previousRoute.path, query: previousRoute.query, hash: previousRoute.hash }
+})
+
+const currentReport = computed(() => reportOptions.find(report => report.value === reportType.value))
+
+// Cantidad de resultados para la cabecera; null mientras no haya un resultado cargado que mostrar.
+const resultCount = computed(() => {
+  if (isLoading.value || reportError.value) return null
+  if (reportType.value === 'general-ledger' && (isLoadingAccounts.value || accountsError.value || accounts.value.length === 0 || !accountId.value)) return null
+  return rows.value.length
 })
 
 // El backend ordena por código como texto; acá se ordena numéricamente (1.2 antes de 1.10).
@@ -231,6 +278,38 @@ function handleUnauthorized(error) {
 function formatDate(value) {
   const [year, month, day] = value.split('-')
   return `${day}/${month}/${year}`
+}
+
+/**
+ * Selecciona una pestaña de reporte; si es la ya activa no hace nada.
+ * @version 1.0
+ * @author Thiago
+ */
+function selectReport(type) {
+  if (type === reportType.value) return
+  reportType.value = type
+  changeReport()
+}
+
+/**
+ * Mueve el foco entre las pestañas con las flechas, Inicio y Fin. La pestaña se activa con Enter o Espacio.
+ * @version 1.0
+ * @author Thiago
+ */
+function handleTabKeydown(event) {
+  const tabs = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'))
+  const current = tabs.indexOf(event.target.closest('[role="tab"]'))
+  if (current === -1) return
+
+  let next
+  if (event.key === 'ArrowRight') next = (current + 1) % tabs.length
+  else if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length
+  else if (event.key === 'Home') next = 0
+  else if (event.key === 'End') next = tabs.length - 1
+  else return
+
+  event.preventDefault()
+  tabs[next].focus()
 }
 
 /**
