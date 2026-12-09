@@ -4,6 +4,9 @@
   --report-tone-general-ledger: #4a6fa5;
   --report-tone-trial-balance: var(--color-success);
 
+  /* Espacio que ocupa todo lo que rodea a la lista de asientos; define su alto máximo antes de scrollear */
+  --reports-list-offset: 31rem;
+
   /* El diseño responde al ancho real del contenido, no al de la ventana */
   container: reports / inline-size;
   display: flex;
@@ -392,12 +395,7 @@
   cursor: pointer;
 }
 
-/* Tablas (Libro Diario y Libro Mayor; su rediseño interno se hace en issues aparte) */
-.reports-entry {
-  font-weight: 650;
-  color: var(--color-text-primary);
-}
-
+/* Libro Mayor (tabla; su rediseño interno se hace en un issue aparte) */
 .reports-amount {
   display: block;
   text-align: right;
@@ -407,6 +405,219 @@
 
 .reports-amount-header .p-datatable-column-header-content {
   justify-content: flex-end;
+}
+
+/* Libro Diario: asientos como cards expandibles. Cada card toma su alto natural, sin igualarse a las vecinas */
+.reports-entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0 0.3rem 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  max-height: max(18rem, calc(100vh - var(--reports-list-offset)));
+  max-height: max(18rem, calc(100dvh - var(--reports-list-offset)));
+}
+
+.reports-entry-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+}
+
+.reports-entry-heading {
+  margin: 0;
+  font: inherit;
+}
+
+/* Cabecera destacada con el tono del Libro Diario; es el botón que expande y contrae la card */
+.reports-entry-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 0;
+  background: var(--report-tone-soft);
+  color: var(--report-tone-ink);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.reports-entry-toggle:hover {
+  background: color-mix(in srgb, var(--report-tone) 18%, var(--color-surface-raised));
+}
+
+.reports-entry-toggle:focus-visible {
+  outline: 2px solid var(--color-highlight);
+  outline-offset: -2px;
+}
+
+.reports-entry-chevron {
+  flex-shrink: 0;
+  transition: transform 0.22s ease;
+}
+
+.reports-entry-card.is-open .reports-entry-chevron {
+  transform: rotate(180deg);
+}
+
+.reports-entry-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.8rem 0.9rem 0.9rem;
+}
+
+.reports-entry-date {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* El concepto se corta a dos líneas con la card cerrada y se muestra completo al abrirla */
+.reports-entry-description {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--color-text-primary);
+  font-size: 0.95rem;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.reports-entry-card.is-open .reports-entry-description {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
+.reports-entry-count {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+/* Detalle expandible: la altura se anima con filas de grilla (0fr a 1fr); cerrado queda oculto al teclado y a lectores de pantalla */
+.reports-entry-detail {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 0.22s ease, visibility 0s linear 0.22s;
+}
+
+.reports-entry-card.is-open .reports-entry-detail {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 0.22s ease, visibility 0s linear 0s;
+}
+
+.reports-entry-detail-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.reports-entry-detail-body {
+  padding: 0.25rem 0.9rem 0.9rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.reports-movements {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reports-movement {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.reports-movement-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  margin: 0 0 0.45rem;
+}
+
+.reports-movement-name {
+  color: var(--color-text-primary);
+  font-size: 0.9rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.reports-movement-code {
+  color: var(--color-text-secondary);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reports-movement-amounts,
+.reports-entry-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.reports-movement-amounts div:last-child,
+.reports-entry-totals div:last-child {
+  text-align: right;
+}
+
+.reports-movement-amounts dt {
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
+}
+
+.reports-movement-amounts dd {
+  margin: 0.1rem 0 0;
+  color: var(--color-text-primary);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.reports-entry-totals {
+  margin-top: 0.7rem;
+  padding: 0.7rem 0.75rem;
+  border-radius: 8px;
+  background: var(--color-background);
+}
+
+.reports-entry-totals dt {
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.reports-entry-totals dd {
+  margin: 0.15rem 0 0;
+  color: var(--color-text-primary);
+  font-size: 0.92rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 /* Sumas y Saldos */
@@ -617,9 +828,25 @@
   }
 }
 
+/* En pantallas chicas hay más elementos arriba de la lista (barra móvil y filtros en más filas) */
+@media (max-width: 880px) {
+  .reports-page {
+    --reports-list-offset: 36rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .reports-page {
+    --reports-list-offset: 38rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reports-tab,
-  .reports-icon-button {
+  .reports-icon-button,
+  .reports-entry-toggle,
+  .reports-entry-chevron,
+  .reports-entry-detail {
     transition: none;
   }
 

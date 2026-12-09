@@ -101,22 +101,55 @@
               <button type="button" class="reports-retry" @click="loadReport">Reintentar</button>
             </div>
 
-            <DataTable v-else-if="reportType === 'daily-journal'" :value="dailyJournalRows" data-key="id" row-group-mode="subheader" group-rows-by="entry_number" scrollable>
-              <template #empty>No hay asientos para el período seleccionado.</template>
-              <template #groupheader="{ data }">
-                <span class="reports-entry">Asiento N.º {{ data.entry_number }} · {{ formatDate(data.accounting_date) }} · {{ data.entry_description }}</span>
-              </template>
-              <Column field="entry_number" />
-              <Column header="Cuenta">
-                <template #body="{ data }">{{ data.account_code }} · {{ data.account_name }}</template>
-              </Column>
-              <Column header="Debe" header-class="reports-amount-header">
-                <template #body="{ data }"><span class="reports-amount">{{ data.debit }}</span></template>
-              </Column>
-              <Column header="Haber" header-class="reports-amount-header">
-                <template #body="{ data }"><span class="reports-amount">{{ data.credit }}</span></template>
-              </Column>
-            </DataTable>
+            <p v-else-if="reportType === 'daily-journal' && rows.length === 0" class="reports-state">No hay asientos para el período seleccionado.</p>
+
+            <ul v-else-if="reportType === 'daily-journal'" class="reports-entries" role="list">
+              <li v-for="entry in dailyJournalEntries" :key="entry.number" :class="['reports-entry-card', { 'is-open': isEntryOpen(entry) }]">
+                <h3 class="reports-entry-heading">
+                  <button
+                    :id="`reports-entry-toggle-${entry.number}`"
+                    type="button"
+                    class="reports-entry-toggle"
+                    :aria-expanded="isEntryOpen(entry)"
+                    :aria-controls="`reports-entry-detail-${entry.number}`"
+                    :aria-describedby="`reports-entry-summary-${entry.number}`"
+                    @click="toggleEntry(entry)"
+                  >
+                    <span>Asiento N.º {{ entry.number }}</span>
+                    <ChevronDown class="reports-entry-chevron" :size="18" aria-hidden="true" />
+                  </button>
+                </h3>
+
+                <div :id="`reports-entry-summary-${entry.number}`" class="reports-entry-summary">
+                  <p class="reports-entry-date">{{ formatDate(entry.accounting_date) }}</p>
+                  <p class="reports-entry-description">{{ entry.description }}</p>
+                  <p class="reports-entry-count">{{ entry.lines.length }} {{ entry.lines.length === 1 ? 'movimiento' : 'movimientos' }}</p>
+                </div>
+
+                <div :id="`reports-entry-detail-${entry.number}`" class="reports-entry-detail">
+                  <div class="reports-entry-detail-inner">
+                    <div class="reports-entry-detail-body">
+                      <ul class="reports-movements" role="list">
+                        <li v-for="(line, index) in entry.lines" :key="`${entry.number}-${index}`" class="reports-movement">
+                          <p class="reports-movement-account">
+                            <span class="reports-movement-name">{{ line.account_name }}</span>
+                            <span v-if="line.account_code" class="reports-movement-code">{{ line.account_code }}</span>
+                          </p>
+                          <dl class="reports-movement-amounts">
+                            <div><dt>Debe</dt><dd>{{ formatAmount(line.debit) }}</dd></div>
+                            <div><dt>Haber</dt><dd>{{ formatAmount(line.credit) }}</dd></div>
+                          </dl>
+                        </li>
+                      </ul>
+                      <dl class="reports-entry-totals">
+                        <div><dt>Total Debe</dt><dd>{{ formatAmount(entry.debitTotal) }}</dd></div>
+                        <div><dt>Total Haber</dt><dd>{{ formatAmount(entry.creditTotal) }}</dd></div>
+                      </dl>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            </ul>
 
             <DataTable v-else-if="reportType === 'general-ledger' && !isLoadingAccounts && !accountsError && accounts.length > 0 && accountId" :value="rows" scrollable>
               <template #empty>La cuenta no tiene movimientos en el período seleccionado.</template>
@@ -174,7 +207,7 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BookMarked, BookOpen, Building2, ChartColumn, Download, Eraser, Scale, Search } from '@lucide/vue'
+import { BookMarked, BookOpen, Building2, ChartColumn, ChevronDown, Download, Eraser, Scale, Search } from '@lucide/vue'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import InputText from 'primevue/inputtext'
@@ -195,6 +228,8 @@ const reportOptions = [
   { label: 'Sumas y Saldos', value: 'trial-balance', icon: Scale, title: 'Saldos por cuenta', unit: ['cuenta', 'cuentas'] }
 ]
 
+const amountFormat = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
 const router = useRouter()
 const route = useRoute()
 const reportType = ref(route.query.report === 'general-ledger' ? 'general-ledger' : 'daily-journal')
@@ -204,6 +239,7 @@ const accounts = ref([])
 const isLoadingAccounts = ref(false)
 const accountsError = ref('')
 const rows = ref([])
+const expandedEntries = ref({})
 const isLoading = ref(false)
 const reportError = ref('')
 const isExporting = ref(false)
@@ -235,14 +271,13 @@ const accountOptions = computed(() =>
     .map(account => ({ label: `${account.code} · ${account.name}`, value: account.id }))
 )
 
-// Cada movimiento del Libro Diario se muestra agrupado bajo los datos de su asiento.
-const dailyJournalRows = computed(() =>
-  rows.value.flatMap(entry => entry.lines.map(line => ({
-    ...line,
-    entry_number: entry.number,
-    accounting_date: entry.accounting_date,
-    entry_description: entry.description
-  })))
+// Cada asiento del Libro Diario con los totales de sus movimientos (solo para mostrar).
+const dailyJournalEntries = computed(() =>
+  rows.value.map(entry => ({
+    ...entry,
+    debitTotal: sumLines(entry.lines, 'debit'),
+    creditTotal: sumLines(entry.lines, 'credit')
+  }))
 )
 
 watch(activeCompany, () => {
@@ -278,6 +313,42 @@ function handleUnauthorized(error) {
 function formatDate(value) {
   const [year, month, day] = value.split('-')
   return `${day}/${month}/${year}`
+}
+
+/**
+ * Formatea un importe para mostrarlo en pantalla (formato es-AR).
+ * @version 1.0
+ * @author Thiago
+ */
+function formatAmount(value) {
+  return amountFormat.format(Number(value))
+}
+
+/**
+ * Suma un lado (debit o credit) de los movimientos de un asiento. Solo para mostrar: se calcula en centavos enteros.
+ * @version 1.0
+ * @author Thiago
+ */
+function sumLines(lines, key) {
+  return lines.reduce((total, line) => total + Math.round(Number(line[key]) * 100), 0) / 100
+}
+
+/**
+ * Indica si la card de un asiento del Libro Diario está expandida.
+ * @version 1.0
+ * @author Thiago
+ */
+function isEntryOpen(entry) {
+  return Boolean(expandedEntries.value[entry.number])
+}
+
+/**
+ * Expande o contrae la card de un asiento; cada card es independiente de las demás.
+ * @version 1.0
+ * @author Thiago
+ */
+function toggleEntry(entry) {
+  expandedEntries.value = { ...expandedEntries.value, [entry.number]: !isEntryOpen(entry) }
 }
 
 /**
@@ -353,6 +424,7 @@ async function loadAccounts() {
 async function loadReport() {
   const request = ++reportRequest
   rows.value = []
+  expandedEntries.value = {}
   reportError.value = ''
   exportError.value = ''
   if (!activeCompany.value || (reportType.value === 'general-ledger' && !accountId.value)) {
