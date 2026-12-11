@@ -4,7 +4,7 @@
   --report-tone-general-ledger: #4a6fa5;
   --report-tone-trial-balance: var(--color-success);
 
-  /* Espacio que ocupa todo lo que rodea a la lista de asientos; define su alto máximo antes de scrollear */
+  /* Espacio que ocupa todo lo que rodea a las listas de resultados; define su alto máximo antes de scrollear */
   --reports-list-offset: 31rem;
 
   /* El diseño responde al ancho real del contenido, no al de la ventana */
@@ -395,18 +395,6 @@
   cursor: pointer;
 }
 
-/* Libro Mayor (tabla; su rediseño interno se hace en un issue aparte) */
-.reports-amount {
-  display: block;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.reports-amount-header .p-datatable-column-header-content {
-  justify-content: flex-end;
-}
-
 /* Libro Diario: asientos como cards expandibles. Cada card toma su alto natural, sin igualarse a las vecinas */
 .reports-entries {
   display: grid;
@@ -620,6 +608,258 @@
   overflow-wrap: anywhere;
 }
 
+/* Libro Mayor: resumen de la cuenta consultada (queda fijo; solo scrollea el historial) */
+.reports-ledger-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.5rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--report-tone) 30%, var(--color-border));
+  border-radius: 12px;
+  background: var(--report-tone-soft);
+}
+
+.reports-ledger-account {
+  display: flex;
+  align-items: center;
+  flex: 1 1 14rem;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.reports-ledger-account-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.7rem;
+  background: var(--color-surface-raised);
+  color: var(--report-tone-ink);
+}
+
+.reports-ledger-account-text {
+  min-width: 0;
+}
+
+.reports-ledger-account-code {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reports-ledger-account-name {
+  margin: 0.1rem 0 0;
+  color: var(--color-text-primary);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* Totales del período consultado: secundarios y distintos del saldo acumulado */
+.reports-ledger-period {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0;
+}
+
+.reports-ledger-period div {
+  text-align: right;
+}
+
+.reports-ledger-period dt {
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+}
+
+.reports-ledger-period dd {
+  margin: 0.1rem 0 0;
+  color: var(--color-text-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.reports-ledger-saldo {
+  margin-left: auto;
+  text-align: right;
+}
+
+.reports-ledger-saldo p {
+  margin: 0;
+}
+
+.reports-ledger-saldo-label {
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}
+
+.reports-ledger-saldo-value {
+  color: var(--report-tone-ink);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.reports-ledger-saldo-date {
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
+}
+
+/* Libro Mayor: historial cronológico con scroll interno */
+.reports-ledger-timeline {
+  --reports-ledger-extra: 6.5rem;
+  --ledger-marker: 0.95rem;
+  --ledger-marker-top: 0.8rem;
+
+  margin: 0;
+  padding: 0 0.3rem 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  max-height: max(18rem, calc(100vh - var(--reports-list-offset) - var(--reports-ledger-extra)));
+  max-height: max(18rem, calc(100dvh - var(--reports-list-offset) - var(--reports-ledger-extra)));
+}
+
+.reports-ledger-timeline:focus-visible {
+  outline: 2px solid var(--color-highlight);
+  outline-offset: 2px;
+}
+
+.reports-ledger-item {
+  position: relative;
+  padding: 0 0 0.6rem 1.75rem;
+}
+
+.reports-ledger-item:last-child {
+  padding-bottom: 0;
+}
+
+/* Línea de tiempo: continua entre marcadores, desde el primero hasta el último */
+.reports-ledger-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--ledger-marker) / 2 - 1px);
+  width: 2px;
+  background: var(--color-border);
+}
+
+.reports-ledger-item:first-child::before {
+  top: calc(var(--ledger-marker-top) + var(--ledger-marker) / 2);
+}
+
+.reports-ledger-item:last-child::before {
+  bottom: auto;
+  height: calc(var(--ledger-marker-top) + var(--ledger-marker) / 2);
+}
+
+.reports-ledger-item:only-child::before {
+  display: none;
+}
+
+.reports-ledger-marker {
+  position: absolute;
+  top: var(--ledger-marker-top);
+  left: 0;
+  width: var(--ledger-marker);
+  height: var(--ledger-marker);
+  border: 2px solid var(--report-tone);
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+}
+
+/* Cada movimiento: apilado por defecto; en contenido ancho se distribuye en una sola fila */
+.reports-ledger-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'id'
+    'concept'
+    'amounts';
+  gap: 0.4rem;
+  padding: 0.7rem 0.9rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+}
+
+.reports-ledger-entry-id {
+  grid-area: id;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.reports-ledger-entry-number {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.reports-ledger-entry-date {
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reports-ledger-entry-description {
+  grid-area: concept;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 0.88rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.reports-ledger-amounts {
+  grid-area: amounts;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0.2rem 0 0;
+}
+
+.reports-ledger-amounts > div {
+  min-width: 0;
+  text-align: right;
+}
+
+.reports-ledger-amounts dt {
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+}
+
+.reports-ledger-amounts dd {
+  margin: 0.1rem 0 0;
+  color: var(--color-text-primary);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* El saldo acumulado se destaca con un fondo tenue y tipografía; sin colores por signo */
+.reports-ledger-balance {
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--report-tone) 8%, var(--color-surface-raised));
+}
+
+.reports-ledger-balance dd {
+  color: var(--report-tone-ink);
+  font-weight: 700;
+}
+
 /* Sumas y Saldos */
 .reports-trial {
   min-width: 0;
@@ -769,7 +1009,29 @@
   }
 }
 
-/* Contenido angosto: pestañas repartidas y filtros en filas */
+/* Contenido ancho: cada movimiento del Libro Mayor en una sola fila */
+@container reports (min-width: 52rem) {
+  .reports-ledger-entry {
+    grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+    grid-template-areas: 'id concept amounts';
+    align-items: center;
+    gap: 1.25rem;
+    padding: 0.65rem 0.9rem;
+  }
+
+  .reports-ledger-entry-id {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+  }
+
+  .reports-ledger-amounts {
+    grid-template-columns: 7.5rem 7.5rem 9.5rem;
+    margin: 0;
+  }
+}
+
+/* Contenido angosto: pestañas repartidas, filtros en filas y resumen del Libro Mayor en columna */
 @container reports (max-width: 46rem) {
   .reports-tabs {
     padding: 0 0.5rem;
@@ -802,6 +1064,53 @@
   .reports-filter-actions {
     margin-left: auto;
   }
+
+  .reports-ledger-summary {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .reports-ledger-account {
+    flex-basis: auto;
+  }
+
+  .reports-ledger-saldo {
+    order: 1;
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .reports-ledger-period {
+    order: 2;
+    justify-content: space-between;
+  }
+
+  .reports-ledger-period div:first-child {
+    text-align: left;
+  }
+
+  .reports-ledger-timeline {
+    --reports-ledger-extra: 12rem;
+  }
+}
+
+/* Contenido muy angosto: el saldo del movimiento ocupa su propia fila */
+@container reports (max-width: 30rem) {
+  .reports-ledger-amounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .reports-ledger-balance {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .reports-ledger-balance dd {
+    margin: 0;
+  }
 }
 
 /* Muy angosto: las pestañas inactivas quedan solo con el ícono; el nombre sigue disponible para lectores de pantalla */
@@ -828,7 +1137,7 @@
   }
 }
 
-/* En pantallas chicas hay más elementos arriba de la lista (barra móvil y filtros en más filas) */
+/* En pantallas chicas hay más elementos arriba de las listas (barra móvil y filtros en más filas) */
 @media (max-width: 880px) {
   .reports-page {
     --reports-list-offset: 36rem;

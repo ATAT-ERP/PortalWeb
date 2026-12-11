@@ -151,23 +151,52 @@
               </li>
             </ul>
 
-            <DataTable v-else-if="reportType === 'general-ledger' && !isLoadingAccounts && !accountsError && accounts.length > 0 && accountId" :value="rows" scrollable>
-              <template #empty>La cuenta no tiene movimientos en el período seleccionado.</template>
-              <Column header="Fecha">
-                <template #body="{ data }">{{ formatDate(data.accounting_date) }}</template>
-              </Column>
-              <Column field="entry_number" header="Asiento" />
-              <Column field="description" header="Concepto" />
-              <Column header="Debe" header-class="reports-amount-header">
-                <template #body="{ data }"><span class="reports-amount">{{ data.debit }}</span></template>
-              </Column>
-              <Column header="Haber" header-class="reports-amount-header">
-                <template #body="{ data }"><span class="reports-amount">{{ data.credit }}</span></template>
-              </Column>
-              <Column header="Saldo" header-class="reports-amount-header">
-                <template #body="{ data }"><span class="reports-amount">{{ data.balance }}</span></template>
-              </Column>
-            </DataTable>
+            <template v-else-if="reportType === 'general-ledger' && !isLoadingAccounts && !accountsError && accounts.length > 0 && accountId">
+              <p v-if="ledgerAccountId === null" class="reports-state">Presioná Buscar para consultar el Libro Mayor de la cuenta seleccionada.</p>
+
+              <template v-else>
+                <div v-if="ledgerAccount" class="reports-ledger-summary">
+                  <div class="reports-ledger-account">
+                    <span class="reports-ledger-account-icon" aria-hidden="true"><BookMarked :size="20" /></span>
+                    <div class="reports-ledger-account-text">
+                      <p class="reports-ledger-account-code">Cuenta {{ ledgerAccount.code }}</p>
+                      <h3 class="reports-ledger-account-name">{{ ledgerAccount.name }}</h3>
+                    </div>
+                  </div>
+
+                  <dl v-if="rows.length > 0" class="reports-ledger-period">
+                    <div><dt>Debe del período</dt><dd>{{ formatAmount(ledgerTotals.debit) }}</dd></div>
+                    <div><dt>Haber del período</dt><dd>{{ formatAmount(ledgerTotals.credit) }}</dd></div>
+                  </dl>
+
+                  <div v-if="rows.length > 0" class="reports-ledger-saldo">
+                    <p class="reports-ledger-saldo-label">Saldo acumulado</p>
+                    <p class="reports-ledger-saldo-value">{{ formatAmount(ledgerBalance) }}</p>
+                    <p class="reports-ledger-saldo-date">al {{ formatDate(ledgerLastDate) }}</p>
+                  </div>
+                </div>
+
+                <p v-if="rows.length === 0" class="reports-state">La cuenta no tiene movimientos en el período seleccionado.</p>
+
+                <ol v-else class="reports-ledger-timeline" tabindex="0" aria-label="Movimientos de la cuenta">
+                  <li v-for="(row, index) in rows" :key="`${index}-${row.entry_number}`" class="reports-ledger-item">
+                    <span class="reports-ledger-marker" aria-hidden="true"></span>
+                    <article class="reports-ledger-entry">
+                      <div class="reports-ledger-entry-id">
+                        <p class="reports-ledger-entry-number">Asiento N.º {{ row.entry_number }}</p>
+                        <time class="reports-ledger-entry-date" :datetime="row.accounting_date">{{ formatDate(row.accounting_date) }}</time>
+                      </div>
+                      <p class="reports-ledger-entry-description">{{ row.description }}</p>
+                      <dl class="reports-ledger-amounts">
+                        <div><dt>Debe</dt><dd>{{ formatAmount(row.debit) }}</dd></div>
+                        <div><dt>Haber</dt><dd>{{ formatAmount(row.credit) }}</dd></div>
+                        <div class="reports-ledger-balance"><dt>Saldo</dt><dd>{{ formatAmount(row.balance) }}</dd></div>
+                      </dl>
+                    </article>
+                  </li>
+                </ol>
+              </template>
+            </template>
 
             <div v-else-if="reportType === 'trial-balance'" class="reports-trial">
               <p v-if="rows.length === 0" class="reports-state">No hay cuentas con movimientos en el período seleccionado.</p>
@@ -208,8 +237,6 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BookMarked, BookOpen, Building2, ChartColumn, ChevronDown, Download, Eraser, Scale, Search } from '@lucide/vue'
-import Column from 'primevue/column'
-import DataTable from 'primevue/datatable'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Tooltip from 'primevue/tooltip'
@@ -235,6 +262,8 @@ const route = useRoute()
 const reportType = ref(route.query.report === 'general-ledger' ? 'general-ledger' : 'daily-journal')
 const filters = reactive({ accounting_date_from: '', accounting_date_to: '' })
 const accountId = ref(null)
+// Cuenta cuyos movimientos están cargados en el Libro Mayor; null mientras no haya un resultado cargado
+const ledgerAccountId = ref(null)
 const accounts = ref([])
 const isLoadingAccounts = ref(false)
 const accountsError = ref('')
@@ -260,7 +289,7 @@ const currentReport = computed(() => reportOptions.find(report => report.value =
 // Cantidad de resultados para la cabecera; null mientras no haya un resultado cargado que mostrar.
 const resultCount = computed(() => {
   if (isLoading.value || reportError.value) return null
-  if (reportType.value === 'general-ledger' && (isLoadingAccounts.value || accountsError.value || accounts.value.length === 0 || !accountId.value)) return null
+  if (reportType.value === 'general-ledger' && (isLoadingAccounts.value || accountsError.value || accounts.value.length === 0 || !accountId.value || ledgerAccountId.value === null)) return null
   return rows.value.length
 })
 
@@ -279,6 +308,13 @@ const dailyJournalEntries = computed(() =>
     creditTotal: sumLines(entry.lines, 'credit')
   }))
 )
+
+// Libro Mayor: la cuenta consultada, su último saldo acumulado y los totales del período (solo para mostrar).
+// El saldo y el orden son los que entrega el reporte: no se recalculan ni se reordenan.
+const ledgerAccount = computed(() => accounts.value.find(account => account.id === ledgerAccountId.value) ?? null)
+const ledgerBalance = computed(() => (rows.value.length ? rows.value[rows.value.length - 1].balance : null))
+const ledgerLastDate = computed(() => (rows.value.length ? rows.value[rows.value.length - 1].accounting_date : null))
+const ledgerTotals = computed(() => ({ debit: sumLines(rows.value, 'debit'), credit: sumLines(rows.value, 'credit') }))
 
 watch(activeCompany, () => {
   accounts.value = []
@@ -325,7 +361,7 @@ function formatAmount(value) {
 }
 
 /**
- * Suma un lado (debit o credit) de los movimientos de un asiento. Solo para mostrar: se calcula en centavos enteros.
+ * Suma un lado (debit o credit) de una lista de movimientos. Solo para mostrar: se calcula en centavos enteros.
  * @version 1.0
  * @author Thiago
  */
@@ -418,12 +454,14 @@ async function loadAccounts() {
 
 /**
  * Consulta el reporte elegido para la compañía activa con los filtros de fecha.
- * @version 1.0
+ * En el Libro Mayor recuerda qué cuenta se consultó, para que el resumen siempre corresponda a los movimientos mostrados.
+ * @version 1.1
  * @author Uziel
  */
 async function loadReport() {
   const request = ++reportRequest
   rows.value = []
+  ledgerAccountId.value = null
   expandedEntries.value = {}
   reportError.value = ''
   exportError.value = ''
@@ -432,13 +470,17 @@ async function loadReport() {
     return
   }
   const companyId = activeCompany.value.id
+  const requestedAccountId = accountId.value
   isLoading.value = true
   try {
     let result
     if (reportType.value === 'daily-journal') result = await getDailyJournal(companyId, filters)
-    else if (reportType.value === 'general-ledger') result = await getGeneralLedger(companyId, accountId.value, filters)
+    else if (reportType.value === 'general-ledger') result = await getGeneralLedger(companyId, requestedAccountId, filters)
     else result = await getTrialBalance(companyId, filters)
-    if (request === reportRequest) rows.value = result
+    if (request === reportRequest) {
+      rows.value = result
+      if (reportType.value === 'general-ledger') ledgerAccountId.value = requestedAccountId
+    }
   } catch (error) {
     if (request === reportRequest && !handleUnauthorized(error)) {
       if (error.status === 400) reportError.value = 'Revisá las fechas ingresadas e intentá nuevamente.'
