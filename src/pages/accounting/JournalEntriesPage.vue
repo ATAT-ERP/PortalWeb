@@ -25,7 +25,7 @@
             type="button"
             role="tab"
             :aria-selected="activeTab === tab.value"
-            :class="['journal-tab', `journal-tab-${tab.value}`, { 'is-active': activeTab === tab.value }]"
+            :class="['journal-tab', `journal-tab-${tab.value.toLowerCase()}`, { 'is-active': activeTab === tab.value }]"
             @click="activeTab = tab.value"
           >
             <component :is="tab.icon" :size="15" aria-hidden="true" />
@@ -276,8 +276,8 @@
                   <InputText v-model="line.credit" class="journal-input journal-input-amount" type="number" min="0" step="0.01" placeholder="0,00" inputmode="decimal" :disabled="isSavingDraft" />
                 </label>
                 <label class="journal-field journal-movement-concept">
-                  <span class="journal-field-label">Concepto <span class="journal-field-optional">(de este movimiento)</span></span>
-                  <InputText v-model="line.description" class="journal-input" placeholder="Detalle específico del movimiento" :disabled="isSavingDraft" />
+                  <span class="journal-field-label">Concepto <span class="journal-field-optional">(opcional)</span></span>
+                  <InputText v-model="line.description" class="journal-input" placeholder="Si lo dejás vacío, se usa la descripción del asiento" :disabled="isSavingDraft" />
                 </label>
               </div>
             </article>
@@ -499,12 +499,6 @@ function cents(value) {
   return match ? BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0') || '0') : 0n
 }
 
-function validDecimal(value) {
-  const text = String(value ?? '').trim()
-  if (text === '') return true
-  return /^\d+(?:\.\d{1,2})?$/.test(text)
-}
-
 function moneyText(value) {
   const amount = value < 0n ? -value : value
   return `${value < 0n ? '-' : ''}${amount / 100n},${String(amount % 100n).padStart(2, '0')}`
@@ -553,7 +547,8 @@ async function loadAccounts() {
 
 /**
  * Guarda un borrador de asiento contable con los datos ingresados en el formulario.
- * @version 1.0
+ * Un importe vacío se envía como 0.00; uno inválido detiene el guardado sin enviar nada al backend.
+ * @version 1.1
  * @author Agustin
  */
 async function saveDraft() {
@@ -566,7 +561,7 @@ async function saveDraft() {
     credit: decimalText(line.credit)
   }))
   if (!draftForm.accounting_date || !draftForm.description.trim()) { draftError.value = 'Completá la fecha y la descripción.'; return }
-  if (lines.some(line => !line.account || line.description.trim() === '' || !validDecimal(line.debit) || !validDecimal(line.credit) || (cents(line.debit) > 0n && cents(line.credit) > 0n) || (cents(line.debit) === 0n && cents(line.credit) === 0n))) { draftError.value = 'Cada movimiento necesita una cuenta, un concepto y un importe válido en Debe o Haber.'; return }
+  if (lines.some(line => !line.account || line.description.trim() === '' || line.debit === null || line.credit === null || (cents(line.debit) > 0n && cents(line.credit) > 0n) || (cents(line.debit) === 0n && cents(line.credit) === 0n))) { draftError.value = 'Cada movimiento necesita una cuenta y un importe válido en Debe o Haber.'; return }
   const companyId = activeCompany.value.id
   isSavingDraft.value = true
   try {
@@ -584,10 +579,15 @@ async function saveDraft() {
   }
 }
 
+/**
+ * Normaliza un importe ingresado a texto con dos decimales. Vacío equivale a 0.00; un valor inválido devuelve null.
+ * @version 1.1
+ * @author Agustin
+ */
 function decimalText(value) {
   const text = String(value ?? '').trim()
   if (text === '') return '0.00'
-  if (!/^\d+(?:\.\d{0,2})?$/.test(text)) return ''
+  if (!/^\d+(?:\.\d{0,2})?$/.test(text)) return null
   const [whole, fraction = ''] = text.split('.')
   return `${whole}.${fraction.padEnd(2, '0')}`
 }
