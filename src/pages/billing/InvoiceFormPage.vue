@@ -35,6 +35,7 @@
                 <Select v-if="field.options" :input-id="field.key" v-model="form[field.key]" :options="field.options === 'points' ? activePoints : field.options" option-label="label" option-value="value" placeholder="Seleccioná" :disabled="busy || uncertain" :invalid="!!errors[field.key]" />
                 <InputText v-else :id="field.key" v-model="form[field.key]" :type="field.type || 'text'" :maxlength="field.maxlength" :disabled="busy || uncertain" :invalid="!!errors[field.key]" />
                 <small v-if="errors[field.key]" class="invoice-form-error">{{ errors[field.key] }}</small>
+                <small v-if="field.key === 'receiver_document_number' && taxLookupState" class="invoice-form-state" role="status">{{ taxLookupState === 'loading' ? 'Consultando datos fiscales...' : taxLookupState === 'success' ? 'Datos fiscales consultados.' : 'No se pudieron obtener datos fiscales. Podés completarlos manualmente.' }}</small>
               </div>
             </div>
             <div class="invoice-form-actions"><Button type="submit" :disabled="busy || uncertain || itemOpen || !activePoints.length" :loading="busy" label="Guardar borrador" /></div>
@@ -92,6 +93,7 @@ import Select from 'primevue/select'
 import { invoiceTypes, taxTreatments as treatments, vatConditions, vatRates as rates } from '../../constants/billing.constants'
 import { createInvoice, createInvoiceItem, deleteInvoiceItem, getInvoice, getInvoices, getPointsOfSale, issueInvoice, updateInvoice, updateInvoiceItem } from '../../services/billing.service'
 import { clearSession } from '../../services/session.service'
+import { useTaxLookup } from '../../composables/useTaxLookup'
 import { activeCompany, selectCompany } from '../../stores/company.store'
 import { showSaved } from '../../stores/saveConfirmation.store'
 import '../../assets/css/InvoiceFormPage.css'
@@ -157,6 +159,16 @@ const hasUnsaved = computed(() => headerDirty.value || itemOpen.value || busy.va
 let generation = 0
 let restoringCompany = false
 
+const { state: taxLookupState, reset: resetTaxLookup } = useTaxLookup({
+  cuit: () => form.receiver_document_type === 80 ? form.receiver_document_number : '',
+  enabled: () => !invoice.value,
+  fields: {
+    legal_name: { get: () => form.receiver_name, set: value => { form.receiver_name = value }, empty: '' },
+    vat_condition: { get: () => form.receiver_vat_condition, set: value => { form.receiver_vat_condition = value }, empty: null },
+  },
+  onUnauthorized: unauthorized,
+})
+
 /**
  * Confirma si se pueden descartar los cambios pendientes.
  * @version 1.0
@@ -195,6 +207,7 @@ watch(activeCompany, (company, previous) => {
  */
 function reset() {
   Object.assign(form, emptyHeader())
+  resetTaxLookup()
   savedHeader.value = JSON.stringify(form)
   points.value = []; drafts.value = []; invoice.value = null; itemOpen.value = false
   errors.value = {}; itemErrors.value = {}; errorMessage.value = ''

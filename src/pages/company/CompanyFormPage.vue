@@ -71,6 +71,7 @@
             <span v-if="serverErrors.tax_id || (touched.tax_id && taxIdError)" class="company-field-error">
               {{ serverErrors.tax_id || taxIdError }}
             </span>
+            <span v-if="taxLookupState" class="company-field-hint" role="status">{{ taxLookupState === 'loading' ? 'Consultando datos fiscales...' : taxLookupState === 'success' ? 'Datos fiscales consultados.' : 'No se pudieron obtener datos fiscales. Podés completarlos manualmente.' }}</span>
             <span class="company-field-hint">Opcional. No constituye una verificación oficial (ARCA).</span>
           </div>
 
@@ -197,6 +198,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { Building2, Plus, UserRound } from '@lucide/vue'
 import { createCompany, updateCompany, getCompanyById } from '../../services/company.service'
 import { clearSession } from '../../services/session.service'
+import { useTaxLookup } from '../../composables/useTaxLookup'
 import { addCompany } from '../../stores/company.store'
 import '../../assets/css/CompanyFormPage.css'
 
@@ -226,6 +228,18 @@ const isLoading = ref(false)
 const formError = ref('')
 const serverErrors = ref({})
 const touched = ref({ name: false, tax_id: false, email: false })
+
+const { state: taxLookupState } = useTaxLookup({
+  cuit: () => form.value.tax_id,
+  enabled: () => !isEditing.value,
+  fields: {
+    legal_name: { get: () => form.value.legal_name, set: value => { form.value.legal_name = value }, empty: '' },
+  },
+  onUnauthorized: error => {
+    if (error.status !== 401 || error.code !== 'NEX-USR-010') return false
+    clearSession(); router.push('/login'); return true
+  },
+})
 
 watch(form, () => {
   serverErrors.value = {}
