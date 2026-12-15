@@ -61,9 +61,6 @@
               <Button type="button" class="journal-icon-btn journal-icon-btn-primary" aria-label="Nuevo asiento" title="Nuevo asiento" @click="openCreate">
                 <Plus :size="17" aria-hidden="true" />
               </Button>
-              <Button type="button" class="journal-icon-btn" severity="secondary" outlined aria-label="Volver al dashboard" title="Volver al dashboard" @click="router.push('/home')">
-                <LayoutDashboard :size="17" aria-hidden="true" />
-              </Button>
             </div>
           </form>
         </div>
@@ -344,7 +341,7 @@
         <p v-if="draftError" class="journal-message journal-message-error" role="alert">{{ draftError }}</p>
 
         <div class="journal-form-actions">
-          <Button type="button" severity="secondary" outlined :disabled="isSavingDraft" aria-label="Cancelar" title="Cancelar" @click="createVisible = false">
+          <Button type="button" class="journal-cancel-btn" severity="secondary" outlined :disabled="isSavingDraft" aria-label="Cancelar" title="Cancelar" @click="createVisible = false">
             <X :size="16" aria-hidden="true" />
             <span>Cancelar</span>
           </Button>
@@ -355,13 +352,16 @@
         </div>
       </form>
     </Dialog>
+
+    <BackLink :to="backTarget" label="Volver" />
   </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { AlertCircle, Building2, Check, CircleCheck, CircleDashed, CirclePlus, Eraser, Eye, FilePenLine, FileUp, Layers, LayoutDashboard, Plus, RefreshCw, Save, ScrollText, Search, Trash2, Undo2, X } from '@lucide/vue'
+import { useRoute, useRouter } from 'vue-router'
+import { AlertCircle, Building2, Check, CircleCheck, CircleDashed, CirclePlus, Eraser, Eye, FilePenLine, FileUp, Layers, Plus, RefreshCw, Save, ScrollText, Search, Trash2, Undo2, X } from '@lucide/vue'
+import BackLink from '../../components/BackLink.vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
@@ -389,6 +389,7 @@ const amountFormat = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, 
 const emptyFilters = () => ({ source_type: null, accounting_date_from: '', accounting_date_to: '' })
 
 const router = useRouter()
+const route = useRoute()
 const filters = reactive(emptyFilters())
 const activeTab = ref('all')
 const entries = ref([])
@@ -420,6 +421,14 @@ const pageRows = ref(12)
 let listRequest = 0
 let detailRequest = 0
 let accountsRequest = 0
+
+const backTarget = computed(() => {
+  const previous = router.options.history.state.back
+  if (typeof previous !== 'string' || !previous.startsWith('/')) return '/home'
+  const previousRoute = router.resolve(previous)
+  if (previousRoute.path === route.path || !previousRoute.matched.some((record) => record.meta.requiresAuth)) return '/home'
+  return { path: previousRoute.path, query: previousRoute.query, hash: previousRoute.hash }
+})
 
 const hasActiveFilters = computed(() => Object.values(filters).some(Boolean))
 const detailHeader = computed(() => (entry.value ? `Detalle del asiento` : 'Detalle del asiento'))

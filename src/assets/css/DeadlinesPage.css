@@ -312,16 +312,17 @@
   width: 2.35rem;
   height: 2.35rem;
   padding: 0;
-  border-color: var(--color-border);
+  border-color: var(--color-accent);
   border-radius: 0.6rem;
-  background: var(--color-surface);
+  background: var(--color-accent-background);
   color: var(--color-accent);
+  box-shadow: 0 0 0 1px rgba(83, 105, 120, 0.08);
 }
 
 .deadlines-day-create:hover:not(:disabled) {
   border-color: var(--color-accent);
-  background: var(--color-accent-background);
-  color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
 }
 
 .deadlines-day-create:focus-visible {

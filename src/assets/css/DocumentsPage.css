@@ -50,15 +50,15 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.65rem 1.2rem;
-  border: none;
+  border: 1px solid var(--color-accent);
   border-radius: 10px;
-  background: var(--color-text-primary);
-  color: var(--color-surface-raised);
+  background: var(--color-accent-background);
+  color: var(--color-accent);
   font: inherit;
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .documents-submit-button {
@@ -68,7 +68,8 @@
 
 .documents-upload-button:hover:not(:disabled),
 .documents-submit-button:hover:not(:disabled) {
-  background: var(--color-text-primary-hover);
+  background: var(--color-accent);
+  color: #fff;
 }
 
 .documents-upload-button:disabled,

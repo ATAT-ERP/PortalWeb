@@ -128,16 +128,18 @@
   flex-shrink: 0;
   width: 2.75rem;
   height: 2.75rem;
-  border: 0;
+  border: 1px solid var(--color-accent);
   border-radius: 10px;
-  background: var(--color-text-primary);
-  color: var(--color-text-on-dark);
+  background: var(--color-accent-background);
+  color: var(--color-accent);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
+  box-shadow: 0 0 0 1px rgba(83, 105, 120, 0.08);
 }
 
 .chart-add-button:hover {
-  background: var(--color-text-primary-hover);
+  background: var(--color-accent);
+  color: #fff;
 }
 
 .chart-add-button:focus-visible,

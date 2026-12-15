@@ -221,14 +221,16 @@
 }
 
 .reports-icon-button-primary {
-  border-color: transparent;
-  background: var(--color-text-primary);
-  color: var(--color-text-on-dark);
+  border-color: var(--color-accent);
+  background: var(--color-accent-background);
+  color: var(--color-accent);
+  box-shadow: 0 0 0 1px rgba(83, 105, 120, 0.08);
 }
 
 .reports-icon-button-primary:hover:not(:disabled) {
-  border-color: transparent;
-  background: var(--color-text-primary-hover);
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
 }
 
 /* Descarga: tinte del reporte con ícono oscurecido para mantener el contraste */
