@@ -242,10 +242,33 @@
               <h3 class="journal-form-section-title">Movimientos contables</h3>
               <p class="journal-form-section-hint">Cargá las cuentas y los importes del asiento.</p>
             </div>
-            <div class="journal-form-section-tools" aria-hidden="true">
-              <!-- Espacio reservado para futura importación desde Excel -->
+            <div class="journal-form-section-tools">
+              <input
+                ref="importInput"
+                class="journal-import-input"
+                type="file"
+                :accept="importAccept"
+                aria-hidden="true"
+                tabindex="-1"
+                @change="handleImportFile"
+              />
+              <Button
+                type="button"
+                class="journal-icon-btn journal-icon-btn-import"
+                severity="secondary"
+                outlined
+                aria-label="Importar desde Excel"
+                title="Importar desde Excel"
+                :loading="isImporting"
+                :disabled="isSavingDraft || isImporting || isLoadingAccounts"
+                @click="openImportPicker"
+              >
+                <FileUp :size="17" aria-hidden="true" />
+              </Button>
             </div>
           </div>
+          <p v-if="isImporting" class="journal-import-status" role="status">Importando movimientos...</p>
+          <p v-if="importError" class="journal-message journal-message-error" role="alert">{{ importError }}</p>
 
           <div class="journal-movements">
             <article v-for="(line, index) in draftForm.lines" :key="line.rowId" class="journal-movement">
@@ -338,7 +361,7 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { AlertCircle, Building2, Check, CircleCheck, CircleDashed, CirclePlus, Eraser, Eye, FilePenLine, Layers, LayoutDashboard, Plus, RefreshCw, Save, ScrollText, Search, Trash2, Undo2, X } from '@lucide/vue'
+import { AlertCircle, Building2, Check, CircleCheck, CircleDashed, CirclePlus, Eraser, Eye, FilePenLine, FileUp, Layers, LayoutDashboard, Plus, RefreshCw, Save, ScrollText, Search, Trash2, Undo2, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
@@ -347,7 +370,7 @@ import InputText from 'primevue/inputtext'
 import Paginator from 'primevue/paginator'
 import Select from 'primevue/select'
 import { journalEntrySources, journalEntryStatuses } from '../../constants/accounting.constants'
-import { createJournalEntry, getAccounts, getJournalEntries, getJournalEntry, getJournalEntryDraft, getJournalEntryDrafts, publishJournalEntry, reverseJournalEntry } from '../../services/accounting.service'
+import { createJournalEntry, getAccounts, getJournalEntries, getJournalEntry, getJournalEntryDraft, getJournalEntryDrafts, importJournalEntry, publishJournalEntry, reverseJournalEntry } from '../../services/accounting.service'
 import { clearSession } from '../../services/session.service'
 import { activeCompany } from '../../stores/company.store'
 import '../../assets/css/JournalEntriesPage.css'
@@ -377,9 +400,14 @@ const isLoadingAccounts = ref(false)
 const accountsError = ref('')
 const accounts = ref([])
 const isSavingDraft = ref(false)
+const isImporting = ref(false)
 const draftError = ref('')
+const importError = ref('')
+const importInput = ref(null)
 const draftForm = reactive({ accounting_date: todayISO(), description: '', currency: 'ARS', lines: [] })
 const currencyOptions = [{ label: 'ARS', value: 'ARS' }]
+const importAccept = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+const importMaxBytes = 5 * 1024 * 1024
 const detailVisible = ref(false)
 const loadingDetail = ref(false)
 const detailError = ref('')
@@ -508,12 +536,141 @@ function addLine() {
   draftForm.lines.push({ rowId: crypto.randomUUID(), account: null, description: '', debit: '', credit: '' })
 }
 
+function hasDraftData() {
+  if (String(draftForm.description ?? '').trim() !== '') return true
+  return draftForm.lines.some(line => line.account !== null || String(line.description ?? '').trim() !== '' || String(line.debit ?? '').trim() !== '' || String(line.credit ?? '').trim() !== '')
+}
+
+function openImportPicker() {
+  if (isSavingDraft.value || isImporting.value || isLoadingAccounts.value) return
+  importError.value = ''
+  importInput.value?.click()
+}
+
+function importedAmountText(value) {
+  if (value === null || value === undefined) return ''
+  const text = String(value).trim()
+  if (text === '' || text === '0' || text === '0.0' || text === '0.00') return ''
+  return text
+}
+
+function mapImportedLines(lines) {
+  return lines.map(line => ({
+    rowId: crypto.randomUUID(),
+    account: line.account ?? null,
+    description: line.description ?? '',
+    debit: importedAmountText(line.debit),
+    credit: importedAmountText(line.credit)
+  }))
+}
+
+function formatImportError(error) {
+  if (error.status === 401 || error.status === 403) return ''
+  const errors = error.errors
+  if (errors && typeof errors === 'object') {
+    if (typeof errors.file === 'string') return errors.file
+    if (Array.isArray(errors.file) && errors.file.length) return String(errors.file[0])
+    if (typeof errors.accounting_date === 'string') return `Fecha contable: ${errors.accounting_date}`
+    if (Array.isArray(errors.accounting_date) && errors.accounting_date.length) return `Fecha contable: ${errors.accounting_date[0]}`
+    if (typeof errors.description === 'string') return `Descripción: ${errors.description}`
+    if (Array.isArray(errors.description) && errors.description.length) return `Descripción: ${errors.description[0]}`
+    if (Array.isArray(errors.rows) && errors.rows.length) {
+      const details = errors.rows.slice(0, 3).map(item => {
+        const row = item?.row ? `Fila ${item.row}` : 'Fila'
+        const fields = item?.fields && typeof item.fields === 'object' ? item.fields : {}
+        const messages = []
+        for (const [field, value] of Object.entries(fields)) {
+          const text = Array.isArray(value) ? value.filter(Boolean).join(' ') : String(value)
+          if (!text) continue
+          const label = { account: 'cuenta', description: 'descripción', debit: 'debe', credit: 'haber', amount: 'importe', formula: 'fórmula' }[field] || field
+          messages.push(`${label}: ${text}`)
+        }
+        return messages.length ? `${row}: ${messages.join(' ')}` : row
+      })
+      const suffix = errors.rows.length > 3 ? ` (y ${errors.rows.length - 3} fila(s) más).` : '.'
+      return `No se pudo importar el archivo. ${details.join(' | ')}${suffix}`
+    }
+  }
+  if (error.status === 400) return error.message || 'El archivo no es válido o no cumple el formato esperado.'
+  return 'No se pudo importar el archivo. Revisá la conexión e intentá nuevamente.'
+}
+
+async function handleImportFile(event) {
+  const file = event.target?.files?.[0]
+  if (!file || isImporting.value) {
+    if (importInput.value) importInput.value.value = ''
+    return
+  }
+  importError.value = ''
+  draftError.value = ''
+
+  const name = String(file.name || '').toLowerCase()
+  if (!name.endsWith('.xlsx')) {
+    importError.value = 'Seleccioná un archivo Excel válido con extensión .xlsx.'
+    if (importInput.value) importInput.value.value = ''
+    return
+  }
+  if (!file.size) {
+    importError.value = 'El archivo seleccionado está vacío.'
+    if (importInput.value) importInput.value.value = ''
+    return
+  }
+  if (file.size > importMaxBytes) {
+    importError.value = 'El archivo supera el tamaño máximo permitido de 5 MB.'
+    if (importInput.value) importInput.value.value = ''
+    return
+  }
+  if (!activeCompany.value) {
+    if (importInput.value) importInput.value.value = ''
+    return
+  }
+  if (!draftForm.accounting_date || !String(draftForm.description ?? '').trim()) {
+    importError.value = 'Completá la fecha contable y la descripción antes de importar el archivo.'
+    if (importInput.value) importInput.value.value = ''
+    return
+  }
+  if (hasDraftData() && !window.confirm('Ya cargaste movimientos o datos en el formulario. ¿Querés reemplazarlos por los movimientos importados?')) {
+    if (importInput.value) importInput.value.value = ''
+    return
+  }
+
+  const companyId = activeCompany.value.id
+  const previousLines = draftForm.lines.map(line => ({ ...line }))
+  isImporting.value = true
+  try {
+    const result = await importJournalEntry(companyId, {
+      file,
+      accounting_date: draftForm.accounting_date,
+      description: draftForm.description.trim()
+    })
+    if (activeCompany.value?.id !== companyId || !createVisible.value) return
+    const importedLines = Array.isArray(result?.lines) ? mapImportedLines(result.lines) : []
+    if (importedLines.length === 0) {
+      importError.value = 'El archivo no contiene movimientos para importar.'
+      return
+    }
+    // El endpoint de importación crea el borrador en backend; se cargan los movimientos para revisión.
+    draftForm.lines = importedLines
+    showSaved('Movimientos importados correctamente.')
+  } catch (error) {
+    if (activeCompany.value?.id !== companyId) return
+    if (handleUnauthorized(error)) return
+    draftForm.lines = previousLines
+    importError.value = formatImportError(error)
+  } finally {
+    isImporting.value = false
+    if (importInput.value) importInput.value.value = ''
+  }
+}
+
 function resetDraftForm() {
   draftForm.accounting_date = todayISO()
   draftForm.description = ''
   draftForm.currency = 'ARS'
   draftForm.lines = []
   draftError.value = ''
+  importError.value = ''
+  if (importInput.value) importInput.value.value = ''
 }
 
 function openCreate() {
