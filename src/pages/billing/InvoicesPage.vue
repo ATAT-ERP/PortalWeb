@@ -22,6 +22,9 @@
                 aria-label="Buscar por receptor o número de comprobante"
                 @keydown.esc.prevent="clearQuickInput"
               />
+              <button v-if="quickInput" type="button" class="invoices-search-clear" aria-label="Limpiar búsqueda" title="Limpiar búsqueda" @click="clearQuickInput">
+                <Eraser :size="15" aria-hidden="true" />
+              </button>
             </label>
             <Button type="submit" class="invoices-icon-btn invoices-icon-btn-primary" aria-label="Buscar" v-tooltip.bottom="'Buscar'" :loading="loadingInvoices" :disabled="loadingInvoices">
               <Search :size="17" aria-hidden="true" />
@@ -29,8 +32,8 @@
             <Button type="button" class="invoices-icon-btn" severity="secondary" outlined aria-label="Filtros avanzados" v-tooltip.bottom="'Filtros avanzados'" @click="openFilters">
               <SlidersHorizontal :size="17" aria-hidden="true" />
             </Button>
-            <Button v-if="hasAppliedFilters" type="button" class="invoices-icon-btn" severity="secondary" outlined aria-label="Limpiar filtros" v-tooltip.bottom="'Limpiar filtros'" @click="clearAllFilters">
-              <X :size="17" aria-hidden="true" />
+            <Button type="button" class="invoices-icon-btn invoices-icon-btn-danger-hover" severity="secondary" outlined aria-label="Limpiar filtros" v-tooltip.bottom="'Limpiar filtros'" @click="clearAllFilters">
+              <Eraser :size="17" aria-hidden="true" />
             </Button>
           </form>
 
@@ -46,6 +49,7 @@
               placeholder="Todos los estados"
               show-clear
               aria-label="Filtrar por estado"
+              panel-class="invoices-select-panel"
               @update:modelValue="onStatusChange"
             />
           </div>

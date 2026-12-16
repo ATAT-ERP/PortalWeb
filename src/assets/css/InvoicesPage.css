@@ -10,7 +10,13 @@
 .invoices-search-form { display: flex; align-items: center; gap: .5rem; flex: 1 1 320px; min-width: 0; }
 .invoices-search-field { position: relative; flex: 1 1 280px; min-width: 0; display: block; }
 .invoices-search-icon { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
-.invoices-search-input.p-inputtext, .invoices-search-input { width: 100%; padding-left: 2.35rem !important; }
+.invoices-search-input.p-inputtext, .invoices-search-input { width: 100%; padding-left: 2.35rem !important; padding-right: 2.2rem !important; }
+.invoices-search-input::-webkit-search-cancel-button,
+.invoices-search-input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.invoices-search-clear { position: absolute; right: .55rem; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; padding: .2rem; color: var(--color-text-secondary); background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
+.invoices-search-clear:hover,
+.invoices-search-clear:focus-visible { color: var(--color-danger); }
+.invoices-search-clear:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .invoices-icon-btn.p-button,
 .invoices-icon-btn.p-button.p-button-secondary,
 .invoices-icon-btn.p-button.p-button-outlined {
@@ -88,6 +94,19 @@
 .invoices-status-row { display: flex; align-items: center; gap: .65rem; flex-shrink: 0; }
 .invoices-status-label { font-size: .875rem; font-weight: 600; color: var(--color-text-secondary); white-space: nowrap; }
 .invoices-status-select { min-width: 190px; }
+.invoices-select-panel .p-select-option.p-select-option-selected,
+.invoices-select-panel .p-select-option.p-select-option-selected.p-focus {
+  background: var(--color-accent-background);
+  color: var(--color-accent);
+}
+.invoices-select-panel .p-select-option:not(.p-select-option-selected):not(.p-disabled).p-focus,
+.invoices-select-panel .p-select-option:not(.p-select-option-selected):not(.p-disabled):hover {
+  background: #f7f1f2;
+  color: var(--color-text-primary);
+}
+.invoices-status-select .p-select-clear-icon:hover {
+  color: var(--color-danger);
+}
 .invoices-sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,1px,1px); white-space: nowrap; border: 0; }
 
 .invoices-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
