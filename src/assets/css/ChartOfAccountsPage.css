@@ -607,3 +607,21 @@
     animation: none;
   }
 }
+
+.chart-cancel-btn.p-button:hover:not(:disabled),
+.chart-cancel-btn.p-button:focus-visible:not(:disabled) {
+  color: var(--color-danger);
+}
+
+
+.chart-save-btn.p-button {
+  color: var(--color-success);
+  border: 1px solid var(--color-success);
+  background: transparent;
+}
+.chart-save-btn.p-button:hover:not(:disabled),
+.chart-save-btn.p-button:focus-visible:not(:disabled) {
+  color: #fff;
+  border-color: var(--color-success);
+  background: var(--color-success);
+}

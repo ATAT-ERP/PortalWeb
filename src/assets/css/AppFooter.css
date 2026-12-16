@@ -69,6 +69,12 @@
   border-radius: 0.45rem;
   background: var(--color-background);
   color: var(--color-text-secondary);
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.app-footer-contact-icon:hover {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
 }
 
 @media (max-width: 640px) {

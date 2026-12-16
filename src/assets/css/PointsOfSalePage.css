@@ -11,3 +11,30 @@
 .points-error { color: var(--color-danger); }
 .points-error a { color: inherit; }
 @media (max-width: 600px) { .points-card { padding: 1rem; } .points-header h1 { font-size: 1.35rem; } }
+
+
+.points-toggle-btn-deactivate.p-button:hover:not(:disabled),
+.points-toggle-btn-deactivate.p-button:focus-visible:not(:disabled) {
+  color: var(--color-danger);
+}
+
+.points-toggle-btn-activate.p-button:hover:not(:disabled),
+.points-toggle-btn-activate.p-button:focus-visible:not(:disabled) {
+  color: var(--color-success);
+}
+
+.points-create-btn.p-button,
+.points-create-btn.p-button.p-button-secondary,
+.points-create-btn.p-button.p-button-outlined {
+  color: var(--color-text-primary);
+  border-color: var(--color-text-primary);
+  background: #fff;
+}
+.points-create-btn.p-button:hover:not(:disabled),
+.points-create-btn.p-button:focus-visible:not(:disabled),
+.points-create-btn.p-button.p-button-secondary:hover:not(:disabled),
+.points-create-btn.p-button.p-button-outlined:hover:not(:disabled) {
+  color: var(--color-success);
+  border-color: var(--color-success);
+  background: #fff;
+}

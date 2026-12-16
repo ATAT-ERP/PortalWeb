@@ -9,7 +9,7 @@
         <div class="invoice-form-toolbar">
           <label for="draft-select">Retomar borrador</label>
           <Select input-id="draft-select" :model-value="null" :options="drafts" option-label="label" option-value="id" placeholder="Seleccioná un borrador" :disabled="busy || uncertain" @update:model-value="resumeDraft" />
-          <Button label="Nueva factura" severity="secondary" outlined :disabled="busy || uncertain" @click="newInvoice" />
+          <Button label="Nueva factura" class="invoice-new-btn" severity="secondary" outlined :disabled="busy || uncertain" @click="newInvoice" />
         </div>
         <p v-if="!activePoints.length" class="invoice-form-state">No hay puntos de venta activos. <RouterLink to="/billing/points-of-sale">Administrar puntos de venta</RouterLink></p>
         <p v-if="errorMessage" class="invoice-form-error" role="alert">{{ errorMessage }}</p>
@@ -38,7 +38,7 @@
                 <small v-if="field.key === 'receiver_document_number' && taxLookupState" class="invoice-form-state" role="status">{{ taxLookupState === 'loading' ? 'Consultando datos fiscales...' : taxLookupState === 'success' ? 'Datos fiscales consultados.' : 'No se pudieron obtener datos fiscales. Podés completarlos manualmente.' }}</small>
               </div>
             </div>
-            <div class="invoice-form-actions"><Button type="submit" :disabled="busy || uncertain || itemOpen || !activePoints.length" :loading="busy" label="Guardar borrador" /></div>
+            <div class="invoice-form-actions"><Button type="submit" class="invoice-save-btn" :disabled="busy || uncertain || itemOpen || !activePoints.length" :loading="busy" label="Guardar borrador" /></div>
           </form>
           <section class="invoice-form-items">
             <h2>Ítems</h2>

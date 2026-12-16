@@ -153,8 +153,8 @@
         <p v-if="formError" class="chart-message chart-message-error" role="alert">{{ formError }}</p>
 
         <div class="chart-form-actions">
-          <Button type="button" label="Cancelar" severity="secondary" outlined :disabled="isSaving" @click="dialogVisible = false" />
-          <Button type="submit" :loading="isSaving" :disabled="isSaving">
+          <Button type="button" label="Cancelar" class="chart-cancel-btn" severity="secondary" outlined :disabled="isSaving" @click="dialogVisible = false" />
+          <Button type="submit" class="chart-save-btn" :loading="isSaving" :disabled="isSaving">
             {{ isSaving ? 'Guardando...' : editingAccount ? 'Guardar cambios' : 'Crear cuenta' }}
           </Button>
         </div>

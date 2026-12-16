@@ -6,7 +6,7 @@
       <p v-else-if="loading" class="credit-state" role="status">Cargando datos...</p>
       <div v-else-if="loadError" class="credit-error" role="alert"><p>{{ loadError }}</p><RouterLink v-if="missingProfile" to="/billing/fiscal-profile">Configurar perfil fiscal</RouterLink><Button v-else label="Reintentar" severity="secondary" outlined @click="loadInitial" /></div>
       <template v-else>
-        <div class="credit-toolbar"><label for="credit-draft">Retomar borrador</label><Select input-id="credit-draft" :model-value="null" :options="drafts" option-label="label" option-value="value" placeholder="Seleccioná un borrador" :disabled="busy || uncertain" @update:model-value="resume" /><Button label="Nueva nota" severity="secondary" outlined :disabled="busy || uncertain" @click="startNew" /></div>
+        <div class="credit-toolbar"><label for="credit-draft">Retomar borrador</label><Select input-id="credit-draft" :model-value="null" :options="drafts" option-label="label" option-value="value" placeholder="Seleccioná un borrador" :disabled="busy || uncertain" @update:model-value="resume" /><Button label="Nueva nota" class="credit-new-btn" severity="secondary" outlined :disabled="busy || uncertain" @click="startNew" /></div>
         <p v-if="!activePoints.length" class="credit-state">No hay puntos de venta activos. <RouterLink to="/billing/points-of-sale">Administrar puntos de venta</RouterLink></p>
         <p v-if="errorMessage" class="credit-error" role="alert">{{ errorMessage }}</p>
         <div v-if="uncertain" class="credit-warning" role="alert">{{ uncertainMessage }} <Button v-if="note" label="Comprobar estado" severity="secondary" outlined :disabled="busy" @click="checkState" /> <RouterLink to="/billing/invoices">Consultar comprobantes</RouterLink></div>
@@ -15,7 +15,7 @@
           <form @submit.prevent="createDraft"><div class="credit-grid">
             <label class="credit-field" for="credit-type">Tipo de nota *<Select input-id="credit-type" v-model="noteType" :options="types" option-label="label" option-value="value" placeholder="Seleccioná" :disabled="busy || uncertain" /></label>
             <label class="credit-field" for="credit-point">Punto de venta *<Select input-id="credit-point" v-model="pointId" :options="activePoints" option-label="number" option-value="id" placeholder="Seleccioná" :disabled="busy || uncertain" /></label>
-          </div><Button class="credit-action" type="submit" label="Guardar borrador" :disabled="busy || uncertain || !activePoints.length" :loading="busy" /></form>
+          </div><Button class="credit-action credit-save-btn" type="submit" label="Guardar borrador" :disabled="busy || uncertain || !activePoints.length" :loading="busy" /></form>
         </template>
         <template v-else>
           <h2>{{ typeLabels[note.credit_note_type] }} · {{ note.number ?? `Borrador #${note.id}` }}</h2>

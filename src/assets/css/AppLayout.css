@@ -392,8 +392,8 @@
 }
 
 .logout-btn:hover:not(:disabled) {
-  background: var(--color-navigation-danger-background);
-  color: var(--color-navigation-text-danger);
+  background: transparent;
+  color: var(--color-danger);
 }
 
 .logout-btn:disabled {

@@ -20,3 +20,33 @@
 .invoice-item-form { margin-top: 1rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: 8px; }
 .invoice-item-form h3 { margin: 0 0 1rem; font-size: 1rem; }
 @media (max-width: 600px) { .invoice-form-card { padding: 1rem; } .invoice-form-header h1 { font-size: 1.35rem; } }
+
+
+.invoice-new-btn.p-button,
+.invoice-new-btn.p-button.p-button-secondary,
+.invoice-new-btn.p-button.p-button-outlined {
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
+  background: var(--color-surface-raised);
+}
+.invoice-new-btn.p-button:hover:not(:disabled),
+.invoice-new-btn.p-button:focus-visible:not(:disabled),
+.invoice-new-btn.p-button.p-button-secondary:hover:not(:disabled),
+.invoice-new-btn.p-button.p-button-outlined:hover:not(:disabled) {
+  color: var(--color-success);
+  border-color: var(--color-success);
+  background: var(--color-background);
+}
+
+
+.invoice-save-btn.p-button {
+  color: var(--color-success);
+  border: 1px solid var(--color-success);
+  background: transparent;
+}
+.invoice-save-btn.p-button:hover:not(:disabled),
+.invoice-save-btn.p-button:focus-visible:not(:disabled) {
+  color: #fff;
+  border-color: var(--color-success);
+  background: var(--color-success);
+}

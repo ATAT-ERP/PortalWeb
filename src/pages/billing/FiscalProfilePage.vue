@@ -33,7 +33,7 @@
             <span v-if="fieldErrors.business_start_date" id="date-error" class="fiscal-field-error" role="alert">{{ fieldErrors.business_start_date }}</span>
           </div>
           <p v-if="saveError" class="fiscal-error" role="alert">{{ saveError }}</p>
-          <Button type="submit" :disabled="isSaving" :loading="isSaving" :label="isSaving ? 'Guardando...' : profileState === 'missing' ? 'Crear perfil fiscal' : 'Guardar cambios'" />
+          <Button type="submit" class="fiscal-save-btn" :disabled="isSaving" :loading="isSaving" :label="isSaving ? 'Guardando...' : profileState === 'missing' ? 'Crear perfil fiscal' : 'Guardar cambios'" />
         </form>
       </template>
     </section>

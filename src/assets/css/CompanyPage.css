@@ -195,8 +195,17 @@
 }
 
 .company-icon-button-edit {
-  --company-button-tone: var(--color-text-secondary);
-  --company-button-ink: var(--color-text-secondary);
+  --company-button-tone: #d8bc72;
+  --company-button-ink: #8a5a12;
+  color: #8a5a12;
+  border-color: #d8bc72;
+  background: #fbf3e8;
+}
+.company-icon-button-edit:hover,
+.company-icon-button-edit:focus-visible {
+  color: #8a5a12;
+  border-color: #b8892f;
+  background: #f7ecd8;
 }
 
 /* Estados y mensajes */

@@ -51,10 +51,10 @@
               <Button type="submit" class="journal-icon-btn journal-icon-btn-search" :loading="isLoading" :disabled="isLoading" aria-label="Buscar" title="Buscar">
                 <Search :size="17" aria-hidden="true" />
               </Button>
-              <Button type="button" class="journal-icon-btn" severity="secondary" outlined :disabled="isLoading" aria-label="Limpiar filtros" title="Limpiar filtros" @click="clearFilters">
+              <Button type="button" class="journal-icon-btn journal-icon-btn-muted" severity="secondary" outlined :disabled="isLoading" aria-label="Limpiar filtros" title="Limpiar filtros" @click="clearFilters">
                 <Eraser :size="17" aria-hidden="true" />
               </Button>
-              <Button type="button" class="journal-icon-btn" severity="secondary" outlined :disabled="isLoading" aria-label="Actualizar resultados" title="Actualizar resultados" @click="loadAll">
+              <Button type="button" class="journal-icon-btn journal-icon-btn-muted" severity="secondary" outlined :disabled="isLoading" aria-label="Actualizar resultados" title="Actualizar resultados" @click="loadAll">
                 <RefreshCw :size="17" aria-hidden="true" />
               </Button>
               <span class="journal-toolbar-sep" aria-hidden="true"></span>

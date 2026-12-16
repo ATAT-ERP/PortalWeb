@@ -15,3 +15,16 @@
 .fiscal-success { color: var(--color-text-secondary); }
 .fiscal-form > button { justify-self: start; }
 @media (max-width: 600px) { .fiscal-card { padding: 1rem; } .fiscal-header h1 { font-size: 1.35rem; } }
+
+
+.fiscal-save-btn.p-button {
+  color: var(--color-success);
+  border: 1px solid var(--color-success);
+  background: transparent;
+}
+.fiscal-save-btn.p-button:hover:not(:disabled),
+.fiscal-save-btn.p-button:focus-visible:not(:disabled) {
+  color: #fff;
+  border-color: var(--color-success);
+  background: var(--color-success);
+}

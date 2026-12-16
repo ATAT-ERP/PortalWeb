@@ -8,7 +8,7 @@
     <section class="points-card" aria-labelledby="points-title">
       <div class="points-card-header">
         <div><h2 id="points-title">Puntos de venta</h2><p>El número se asigna automáticamente al crear cada punto.</p></div>
-        <Button v-if="activeCompany && !isLoading && !loadError" type="button" :disabled="isSaving" :loading="isSaving && savingId === null" @click="createPoint">
+        <Button v-if="activeCompany && !isLoading && !loadError" type="button" class="points-create-btn" severity="secondary" outlined :disabled="isSaving" :loading="isSaving && savingId === null" @click="createPoint">
           <Plus :size="16" aria-hidden="true" /> Crear punto de venta
         </Button>
       </div>
@@ -28,7 +28,7 @@
           <Column header="Estado"><template #body="{ data }">{{ data.is_active ? 'Activo' : 'Inactivo' }}</template></Column>
           <Column header="Creado"><template #body="{ data }">{{ formatDate(data.created_at) }}</template></Column>
           <Column header="Acciones"><template #body="{ data }">
-            <Button type="button" size="small" severity="secondary" outlined :disabled="isSaving" :loading="isSaving && savingId === data.id" :label="data.is_active ? 'Desactivar' : 'Activar'" @click="changeStatus(data)" />
+            <Button type="button" size="small" severity="secondary" outlined :class="['points-toggle-btn', data.is_active ? 'points-toggle-btn-deactivate' : 'points-toggle-btn-activate']" :disabled="isSaving" :loading="isSaving && savingId === data.id" :label="data.is_active ? 'Desactivar' : 'Activar'" @click="changeStatus(data)" />
           </template></Column>
         </DataTable>
       </template>
