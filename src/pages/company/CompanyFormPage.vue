@@ -231,12 +231,14 @@
       </form>
 
       <!-- Perfil fiscal: sección independiente, con su propio flujo de edición y guardado. Solo existe al editar una compañía -->
-      <CompanyFiscalProfile v-if="isEditing" :company-id="companyId" @pending-change="fiscalPending = $event" />
+      <CompanyFiscalProfile v-if="isEditing" :company-id="companyId" @pending-change="fiscalPending = $event" @profile-saved="fiscalSavedCount++" />
+
+      <!-- Puntos de venta: sección independiente que se administra a demanda. Solo existe al editar una compañía -->
+      <CompanyPointsOfSale v-if="isEditing" :company-id="companyId" :refresh-key="fiscalSavedCount" />
 
       <!--
-        Las futuras secciones de la compañía (por ejemplo, puntos de venta) se agregan acá,
-        debajo, como <section class="company-form-card"> con su propio
-        <section class="company-form-section"> adentro.
+        Las futuras secciones de la compañía se agregan acá, debajo, como
+        <section class="company-form-card"> con su propio <section class="company-form-section"> adentro.
       -->
     </div>
 
@@ -247,6 +249,7 @@
 <script setup>
 import BackLink from '../../components/BackLink.vue'
 import CompanyFiscalProfile from '../../components/company/CompanyFiscalProfile.vue'
+import CompanyPointsOfSale from '../../components/company/CompanyPointsOfSale.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import { Building2, Info, Mail, MapPin, Save, UserRound, X } from '@lucide/vue'
@@ -290,6 +293,8 @@ const serverErrors = ref({})
 const touched = ref({ name: false, tax_id: false, email: false })
 // El perfil fiscal avisa si tiene cambios sin guardar, para no perderlos al guardar los datos generales ni al salir
 const fiscalPending = ref(false)
+// Se incrementa cuando se guarda el perfil fiscal; los puntos de venta lo usan para volver a comprobar si faltaba
+const fiscalSavedCount = ref(0)
 
 const { state: taxLookupState } = useTaxLookup({
   cuit: () => form.value.tax_id,

@@ -190,8 +190,7 @@ const navItems = [
     label: 'Facturación', icon: Receipt, section: '/billing', children: [
       { label: 'Facturas', to: '/billing/invoice-form', icon: FileText },
       { label: 'Comprobantes', to: '/billing/invoices', icon: ReceiptText },
-      { label: 'Notas de crédito', to: '/billing/credit-notes', icon: FileText },
-      { label: 'Puntos de venta', to: '/billing/points-of-sale', icon: Building2 }
+      { label: 'Notas de crédito', to: '/billing/credit-notes', icon: FileText }
     ]
   }
 ]

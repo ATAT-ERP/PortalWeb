@@ -7,7 +7,7 @@
       <div v-else-if="loadError" class="credit-error" role="alert"><p>{{ loadError }}</p><RouterLink v-if="missingProfile" :to="`/companies/${activeCompany?.id}/edit#perfil-fiscal`">Configurar perfil fiscal</RouterLink><Button v-else label="Reintentar" severity="secondary" outlined @click="loadInitial" /></div>
       <template v-else>
         <div class="credit-toolbar"><label for="credit-draft">Retomar borrador</label><Select input-id="credit-draft" :model-value="null" :options="drafts" option-label="label" option-value="value" placeholder="Seleccioná un borrador" :disabled="busy || uncertain" @update:model-value="resume" /><Button label="Nueva nota" class="credit-new-btn" severity="secondary" outlined :disabled="busy || uncertain" @click="startNew" /></div>
-        <p v-if="!activePoints.length" class="credit-state">No hay puntos de venta activos. <RouterLink to="/billing/points-of-sale">Administrar puntos de venta</RouterLink></p>
+        <p v-if="!activePoints.length" class="credit-state">No hay puntos de venta activos. <RouterLink :to="`/companies/${activeCompany?.id}/edit#puntos-de-venta`">Administrar puntos de venta</RouterLink></p>
         <p v-if="errorMessage" class="credit-error" role="alert">{{ errorMessage }}</p>
         <div v-if="uncertain" class="credit-warning" role="alert">{{ uncertainMessage }} <Button v-if="note" label="Comprobar estado" severity="secondary" outlined :disabled="busy" @click="checkState" /> <RouterLink to="/billing/invoices">Consultar comprobantes</RouterLink></div>
         <template v-if="!note">

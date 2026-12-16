@@ -144,7 +144,7 @@ const vTooltip = Tooltip
 const props = defineProps({
   companyId: { type: String, required: true }
 })
-const emit = defineEmits(['pending-change'])
+const emit = defineEmits(['pending-change', 'profile-saved'])
 
 const NO_PROFILE_MESSAGE = 'No FiscalProfile matches the given query.'
 const vatLabels = Object.fromEntries(vatConditions.map(option => [option.value, option.label]))
@@ -305,6 +305,7 @@ async function saveProfile() {
     profile.value = result
     editing.value = false
     showSaved('Perfil fiscal guardado correctamente.')
+    emit('profile-saved')
     await nextTick()
     headButtonRef.value?.focus()
   } catch (error) {

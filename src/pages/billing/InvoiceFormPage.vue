@@ -11,7 +11,7 @@
           <Select input-id="draft-select" :model-value="null" :options="drafts" option-label="label" option-value="id" placeholder="Seleccioná un borrador" :disabled="busy || uncertain" @update:model-value="resumeDraft" />
           <Button label="Nueva factura" class="invoice-new-btn" severity="secondary" outlined :disabled="busy || uncertain" @click="newInvoice" />
         </div>
-        <p v-if="!activePoints.length" class="invoice-form-state">No hay puntos de venta activos. <RouterLink to="/billing/points-of-sale">Administrar puntos de venta</RouterLink></p>
+        <p v-if="!activePoints.length" class="invoice-form-state">No hay puntos de venta activos. <RouterLink :to="`/companies/${activeCompany?.id}/edit#puntos-de-venta`">Administrar puntos de venta</RouterLink></p>
         <p v-if="errorMessage" class="invoice-form-error" role="alert">{{ errorMessage }}</p>
         <div v-if="uncertain" class="invoice-form-warning" role="alert">
           {{ uncertainMessage }}
