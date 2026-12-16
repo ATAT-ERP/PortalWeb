@@ -17,7 +17,7 @@
       <p v-else-if="isLoading" class="points-state" role="status">Cargando puntos de venta...</p>
       <div v-else-if="loadError" class="points-error" role="alert">
         <p>{{ loadError }}</p>
-        <RouterLink v-if="missingProfile" to="/billing/fiscal-profile">Configurar perfil fiscal</RouterLink>
+        <RouterLink v-if="missingProfile" :to="`/companies/${activeCompany?.id}/edit#perfil-fiscal`">Configurar perfil fiscal</RouterLink>
         <Button v-else type="button" label="Reintentar" severity="secondary" outlined @click="loadPoints" />
       </div>
       <template v-else>

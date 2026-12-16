@@ -4,7 +4,7 @@
     <section class="credit-card">
       <p v-if="!activeCompany" class="credit-state">Seleccioná una compañía para continuar.</p>
       <p v-else-if="loading" class="credit-state" role="status">Cargando datos...</p>
-      <div v-else-if="loadError" class="credit-error" role="alert"><p>{{ loadError }}</p><RouterLink v-if="missingProfile" to="/billing/fiscal-profile">Configurar perfil fiscal</RouterLink><Button v-else label="Reintentar" severity="secondary" outlined @click="loadInitial" /></div>
+      <div v-else-if="loadError" class="credit-error" role="alert"><p>{{ loadError }}</p><RouterLink v-if="missingProfile" :to="`/companies/${activeCompany?.id}/edit#perfil-fiscal`">Configurar perfil fiscal</RouterLink><Button v-else label="Reintentar" severity="secondary" outlined @click="loadInitial" /></div>
       <template v-else>
         <div class="credit-toolbar"><label for="credit-draft">Retomar borrador</label><Select input-id="credit-draft" :model-value="null" :options="drafts" option-label="label" option-value="value" placeholder="Seleccioná un borrador" :disabled="busy || uncertain" @update:model-value="resume" /><Button label="Nueva nota" class="credit-new-btn" severity="secondary" outlined :disabled="busy || uncertain" @click="startNew" /></div>
         <p v-if="!activePoints.length" class="credit-state">No hay puntos de venta activos. <RouterLink to="/billing/points-of-sale">Administrar puntos de venta</RouterLink></p>

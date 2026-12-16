@@ -230,9 +230,12 @@
         </div>
       </form>
 
+      <!-- Perfil fiscal: sección independiente, con su propio flujo de edición y guardado. Solo existe al editar una compañía -->
+      <CompanyFiscalProfile v-if="isEditing" :company-id="companyId" @pending-change="fiscalPending = $event" />
+
       <!--
-        Las futuras secciones de la compañía (perfil fiscal, puntos de venta) se agregan acá,
-        debajo del formulario principal, como <section class="company-form-card"> con su propio
+        Las futuras secciones de la compañía (por ejemplo, puntos de venta) se agregan acá,
+        debajo, como <section class="company-form-card"> con su propio
         <section class="company-form-section"> adentro.
       -->
     </div>
@@ -243,14 +246,16 @@
 
 <script setup>
 import BackLink from '../../components/BackLink.vue'
-import { ref, computed, watch, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import CompanyFiscalProfile from '../../components/company/CompanyFiscalProfile.vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import { Building2, Info, Mail, MapPin, Save, UserRound, X } from '@lucide/vue'
 import Tooltip from 'primevue/tooltip'
 import { createCompany, updateCompany, getCompanyById } from '../../services/company.service'
 import { clearSession } from '../../services/session.service'
 import { useTaxLookup } from '../../composables/useTaxLookup'
 import { addCompany } from '../../stores/company.store'
+import { showSaved } from '../../stores/saveConfirmation.store'
 import '../../assets/css/CompanyFormPage.css'
 
 // Registro local de la directiva: evita tocar main.js
@@ -283,6 +288,8 @@ const isLoading = ref(isEditing.value)
 const formError = ref('')
 const serverErrors = ref({})
 const touched = ref({ name: false, tax_id: false, email: false })
+// El perfil fiscal avisa si tiene cambios sin guardar, para no perderlos al guardar los datos generales ni al salir
+const fiscalPending = ref(false)
 
 const { state: taxLookupState } = useTaxLookup({
   cuit: () => form.value.tax_id,
@@ -331,6 +338,23 @@ const emailError = computed(() => {
 
 const isFormValid = computed(() => !nameError.value && !taxIdError.value && !emailError.value)
 const hasServerErrors = computed(() => Object.keys(serverErrors.value).length > 0)
+
+/**
+ * Advierte antes de cerrar o recargar la pestaña con cambios fiscales sin guardar.
+ * @version 1.0
+ * @author Thiago
+ */
+function beforeUnload(event) {
+  if (fiscalPending.value) {
+    event.preventDefault()
+    event.returnValue = ''
+  }
+}
+window.addEventListener('beforeunload', beforeUnload)
+onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
+
+// Al salir de la pantalla con cambios fiscales sin guardar se pide confirmación
+onBeforeRouteLeave(() => !fiscalPending.value || window.confirm('Hay cambios sin guardar en el perfil fiscal. ¿Querés salir y descartarlos?'))
 
 onMounted(async () => {
   if (isEditing.value) {
@@ -405,6 +429,11 @@ async function handleSubmit() {
   try {
     if (isEditing.value) {
       await updateCompany(companyId.value, buildPayload())
+      // Con cambios fiscales sin guardar no se sale de la pantalla: se perderían
+      if (fiscalPending.value) {
+        showSaved('Datos de la compañía guardados correctamente.')
+        return
+      }
     } else {
       const company = await createCompany(buildPayload())
       addCompany(company)

@@ -84,11 +84,6 @@ const router = createRouter({
           component: () => import('../pages/billing/CreditNotesPage.vue')
         },
         {
-          path: 'billing/fiscal-profile',
-          name: 'fiscal-profile',
-          component: () => import('../pages/billing/FiscalProfilePage.vue')
-        },
-        {
           path: 'billing/points-of-sale',
           name: 'points-of-sale',
           component: () => import('../pages/billing/PointsOfSalePage.vue')

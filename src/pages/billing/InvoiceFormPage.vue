@@ -4,7 +4,7 @@
     <section class="invoice-form-card">
       <p v-if="!activeCompany" class="invoice-form-state">Seleccioná una compañía para trabajar con facturas.</p>
       <p v-else-if="loading" class="invoice-form-state" role="status">Cargando datos de facturación...</p>
-      <div v-else-if="loadError" class="invoice-form-error" role="alert"><p>{{ loadError }}</p><RouterLink v-if="missingProfile" to="/billing/fiscal-profile">Configurar perfil fiscal</RouterLink><Button v-else label="Reintentar" severity="secondary" outlined @click="loadInitial" /></div>
+      <div v-else-if="loadError" class="invoice-form-error" role="alert"><p>{{ loadError }}</p><RouterLink v-if="missingProfile" :to="`/companies/${activeCompany?.id}/edit#perfil-fiscal`">Configurar perfil fiscal</RouterLink><Button v-else label="Reintentar" severity="secondary" outlined @click="loadInitial" /></div>
       <template v-else>
         <div class="invoice-form-toolbar">
           <label for="draft-select">Retomar borrador</label>

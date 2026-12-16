@@ -22,14 +22,13 @@
 <script setup>
 import { RouterLink } from 'vue-router'
 import BackLink from '../../components/BackLink.vue'
-import { ArrowUpRight, FileMinus, FilePlus, Files, Landmark, Store } from '@lucide/vue'
+import { ArrowUpRight, FileMinus, FilePlus, Files , Store } from '@lucide/vue'
 import '../../assets/css/BillingHomePage.css'
 
 const links = [
   { title: 'Facturas', description: 'Creá borradores y emití facturas internas.', icon: FilePlus, to: '/billing/invoice-form' },
   { title: 'Comprobantes', description: 'Consultá el historial y descargá comprobantes.', icon: Files, to: '/billing/invoices' },
   { title: 'Notas de crédito', description: 'Registrá y emití notas de crédito.', icon: FileMinus, to: '/billing/credit-notes' },
-  { title: 'Perfil fiscal', description: 'Administrá la información fiscal de la compañía.', icon: Landmark, to: '/billing/fiscal-profile' },
   { title: 'Puntos de venta', description: 'Configurá los puntos de emisión de comprobantes.', icon: Store, to: '/billing/points-of-sale' }
 ]
 </script>
