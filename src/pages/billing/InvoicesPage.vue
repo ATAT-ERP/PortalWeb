@@ -500,7 +500,104 @@ function handleUnauthorized(error) {
   return true
 }
 
+watch(activeCompany, () => {
+  Object.assign(applied, emptyFilters())
+  quickInput.value = ''
+  draftError.value = ''
+  filtersVisible.value = false
+  detailVisible.value = false
+  closeDetail()
+  resetListState()
+  loadInvoices()
+  loadPoints()
+}, { immediate: true })
 
+onBeforeUnmount(() => { listRequest++; pointsRequest++; detailRequest++ })
+
+/**
+ * Consulta y filtra los comprobantes de la compañía activa.
+ * @version 1.0
+ * @author Agustin
+ */
+async function loadInvoices() {
+  const request = ++listRequest
+  invoices.value = []
+  listError.value = ''
+  if (!activeCompany.value) { loadingInvoices.value = false; return }
+  loadingInvoices.value = true
+  try {
+    const companyId = activeCompany.value.id
+    const [invoiceResult, creditResult] = await Promise.allSettled([getInvoices(companyId), getCreditNotes(companyId)])
+    if (request !== listRequest) return
+    const failures = [[invoiceResult, 'facturas'], [creditResult, 'notas de crédito']].filter(([result]) => result.status === 'rejected')
+    if (failures.length) {
+      if (failures.some(([result]) => handleUnauthorized(result.reason))) return
+      listError.value = failures.map(([result, label]) => `No se pudieron cargar ${label}. ${requestError(result.reason, 'Intentá nuevamente.')}`).join(' ')
+      return
+    }
+    const f = normalizeFilters(applied)
+    const number = f.number
+    const numberPattern = f.documentKind === 'invoice' ? /^(\d{1,5}-)?\d{1,8}$/ : /^\d{1,8}$/
+    if (number && !numberPattern.test(number)) {
+      listError.value = f.documentKind === 'invoice' ? 'Ingresá un correlativo o punto de venta y correlativo separados por guion.' : 'Ingresá un correlativo de hasta 8 dígitos.'
+      return
+    }
+    const receiver = f.receiver.toLocaleLowerCase()
+    const q = f.q.toLocaleLowerCase()
+    const rows = [
+      ...invoiceResult.value.map(record => ({ kind: 'invoice', key: `invoice-${record.id}`, record })),
+      ...creditResult.value.map(record => ({ kind: 'credit', key: `credit-${record.id}`, record }))
+    ]
+    invoices.value = rows.filter(({ kind, record }) => {
+      if (f.documentKind !== 'all' && kind !== f.documentKind) return false
+      if (f.status && record.status !== f.status) return false
+      if (f.invoice_type && (kind === 'invoice' ? record.invoice_type : record.credit_note_type) !== f.invoice_type) return false
+      if (f.issue_date_from && (!record.issue_date || record.issue_date < f.issue_date_from)) return false
+      if (f.issue_date_to && (!record.issue_date || record.issue_date > f.issue_date_to)) return false
+      if (receiver && !(record.receiver_name ?? '').toLocaleLowerCase().includes(receiver) && !(record.receiver_document_number ?? '').toLocaleLowerCase().includes(receiver)) return false
+      if (q) {
+        const hay = `${record.receiver_name ?? ''} ${record.receiver_document_number ?? ''} ${record.formatted_number ?? ''} ${record.number ?? ''}`.toLocaleLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      if (number) {
+        const parts = number.split('-')
+        if (record.number === null || record.number !== Number(parts.at(-1))) return false
+        if (parts.length === 2 && kind === 'invoice' && Number(record.point_of_sale_number) !== Number(parts[0])) return false
+      }
+      if (kind === 'invoice' && f.documentKind === 'invoice') {
+        if (f.point_of_sale !== null && record.point_of_sale !== f.point_of_sale) return false
+      }
+      return true
+    }).sort((a, b) => Date.parse(b.record.created_at) - Date.parse(a.record.created_at) || b.record.id - a.record.id || a.kind.localeCompare(b.kind))
+  } catch (error) {
+    if (request === listRequest && !handleUnauthorized(error)) {
+      listError.value = requestError(error, 'No se pudieron cargar los comprobantes. Intentá nuevamente.')
+    }
+  } finally {
+    if (request === listRequest) loadingInvoices.value = false
+  }
+}
+
+/**
+ * Consulta los puntos de venta de la compañía activa.
+ * @version 1.0
+ * @author Agustin
+ */
+async function loadPoints() {
+  const request = ++pointsRequest
+  pointsOfSale.value = []
+  pointsError.value = ''
+  if (!activeCompany.value) { loadingPoints.value = false; return }
+  loadingPoints.value = true
+  try {
+    const result = await getPointsOfSale(activeCompany.value.id)
+    if (request === pointsRequest) pointsOfSale.value = result
+  } catch (error) {
+    if (request === pointsRequest && !handleUnauthorized(error)) pointsError.value = requestError(error, 'No se pudieron cargar los puntos de venta. Intentá nuevamente.')
+  } finally {
+    if (request === pointsRequest) loadingPoints.value = false
+  }
+}
 
 /**
  * Consulta el detalle del comprobante seleccionado.
