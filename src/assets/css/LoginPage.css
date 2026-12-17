@@ -62,16 +62,23 @@
   align-items: center;
 }
 
+/* Panel de marca: solo el logo, centrado. --login-logo-width y --login-logo-max-height son los valores a retocar para su tamaño */
 .login-sidebar {
+  --login-logo-width: 20rem;
+  --login-logo-max-height: 13rem;
+
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
 }
 
-.login-sidebar-subtitle {
-  margin: 0;
-  color: var(--landing-slate);
-  font-size: 0.85rem;
+.login-logo {
+  display: block;
+  width: min(100%, var(--login-logo-width));
+  height: auto;
+  max-height: var(--login-logo-max-height);
+  object-fit: contain;
 }
 
 .login-divider {
@@ -126,35 +133,6 @@
 .login-forgot-link:focus-visible {
   outline: 2px solid var(--landing-red-dark);
   outline-offset: 2px;
-}
-
-.login-brand-row {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  margin-bottom: 1.75rem;
-}
-
-.login-logo-mark {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-
-  border-radius: 9px;
-
-  color: var(--landing-surface);
-  background: var(--landing-ink);
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-.login-brand-name {
-  color: var(--landing-ink);
-  font-size: 0.92rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
 }
 
 .login-form-header {
@@ -387,6 +365,11 @@
   .login-layout {
     grid-template-columns: 1fr;
     gap: 1.5rem;
+  }
+
+  .login-sidebar {
+    --login-logo-width: 15rem;
+    --login-logo-max-height: 10rem;
   }
 
   .login-divider {

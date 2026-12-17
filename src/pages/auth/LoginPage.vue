@@ -10,13 +10,7 @@
 
       <div class="login-layout">
         <div class="login-sidebar">
-          <div class="login-brand-row">
-            <span class="login-logo-mark">AT</span>
-            <div class="login-brand-text">
-              <span class="login-brand-name">A.T.A.T. ERP</span>
-            </div>
-          </div>
-          <p class="login-sidebar-subtitle">Gestión clara para tu empresa</p>
+          <img class="login-logo" src="../../assets/img/atatLogo.png" alt="A.T.A.T. ERP" />
         </div>
 
         <div class="login-divider" aria-hidden="true"></div>

@@ -62,16 +62,25 @@
   align-items: center;
 }
 
-.register-sidebar {
+/* Panel de marca (formulario y pantalla de cuenta creada): solo el logo, centrado.
+   --register-logo-width y --register-logo-max-height son los valores a retocar para su tamaño */
+.register-sidebar,
+.register-success-sidebar {
+  --register-logo-width: 20rem;
+  --register-logo-max-height: 13rem;
+
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
 }
 
-.register-sidebar-subtitle {
-  margin: 0;
-  color: var(--landing-slate);
-  font-size: 0.85rem;
+.register-logo {
+  display: block;
+  width: min(100%, var(--register-logo-width));
+  height: auto;
+  max-height: var(--register-logo-max-height);
+  object-fit: contain;
 }
 
 .register-divider {
@@ -91,12 +100,6 @@
   grid-template-columns: 1fr auto 1.2fr;
   gap: 2rem;
   align-items: center;
-}
-
-.register-success-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
 }
 
 .register-success-main {
@@ -145,35 +148,6 @@
 .register-forgot-link:focus-visible {
   outline: 2px solid var(--landing-red-dark);
   outline-offset: 2px;
-}
-
-.register-brand-row {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  margin-bottom: 1.75rem;
-}
-
-.register-logo-mark {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-
-  border-radius: 9px;
-
-  color: var(--landing-surface);
-  background: var(--landing-ink);
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-.register-brand-name {
-  color: var(--landing-ink);
-  font-size: 0.92rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
 }
 
 .register-form-header {
@@ -400,6 +374,12 @@
   .register-success-layout {
     grid-template-columns: 1fr;
     gap: 1.5rem;
+  }
+
+  .register-sidebar,
+  .register-success-sidebar {
+    --register-logo-width: 15rem;
+    --register-logo-max-height: 10rem;
   }
 
   .register-divider {
