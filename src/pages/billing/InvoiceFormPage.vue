@@ -1,95 +1,324 @@
 <template>
-  <div class="invoice-form-page">
-    <header class="invoice-form-header"><span aria-hidden="true"><FileText :size="24" /></span><div><h1>Facturas</h1><p>Creá y emití facturas internas para la compañía activa.</p></div></header>
-    <section class="invoice-form-card">
-      <p v-if="!activeCompany" class="invoice-form-state">Seleccioná una compañía para trabajar con facturas.</p>
-      <p v-else-if="loading" class="invoice-form-state" role="status">Cargando datos de facturación...</p>
-      <div v-else-if="loadError" class="invoice-form-error" role="alert"><p>{{ loadError }}</p><RouterLink v-if="missingProfile" :to="`/companies/${activeCompany?.id}/edit#perfil-fiscal`">Configurar perfil fiscal</RouterLink><Button v-else label="Reintentar" severity="secondary" outlined @click="loadInitial" /></div>
-      <template v-else>
-        <div class="invoice-form-toolbar">
-          <label for="draft-select">Retomar borrador</label>
-          <Select input-id="draft-select" :model-value="null" :options="drafts" option-label="label" option-value="id" placeholder="Seleccioná un borrador" :disabled="busy || uncertain" @update:model-value="resumeDraft" />
-          <Button label="Nueva factura" class="invoice-new-btn" severity="secondary" outlined :disabled="busy || uncertain" @click="newInvoice" />
-        </div>
-        <p v-if="!activePoints.length" class="invoice-form-state">No hay puntos de venta activos. <RouterLink :to="`/companies/${activeCompany?.id}/edit#puntos-de-venta`">Administrar puntos de venta</RouterLink></p>
-        <p v-if="errorMessage" class="invoice-form-error" role="alert">{{ errorMessage }}</p>
-        <div v-if="uncertain" class="invoice-form-warning" role="alert">
-          {{ uncertainMessage }}
-          <Button v-if="invoice" label="Comprobar estado" severity="secondary" outlined :disabled="busy" @click="checkInvoice" />
-          <RouterLink to="/billing/invoices">Consultar comprobantes</RouterLink>
-        </div>
-        <template v-if="invoice && invoice.status !== 'draft'">
-          <h2>Factura {{ invoice.formatted_number ?? '' }}</h2>
-          <p>Estado: {{ invoice.status === 'issued' ? 'Emitida' : 'Cancelada' }}. Fecha de emisión: {{ invoice.issue_date ?? '—' }}.</p>
-          <p>Neto gravado: {{ invoice.net_taxed }} · Neto no gravado: {{ invoice.net_untaxed }} · Exento: {{ invoice.net_exempt }} · IVA: {{ invoice.vat_amount }} · Total: {{ invoice.total }}</p>
-          <p v-for="tax in invoice.taxes" :key="tax.id">IVA {{ tax.vat_rate === null ? '—' : rateLabels[tax.vat_rate] }} · Base: {{ tax.base_amount }} · Importe: {{ tax.amount }}</p>
-          <RouterLink to="/billing/invoices">Consultar comprobantes</RouterLink>
-        </template>
-        <template v-else>
-          <form @submit.prevent="saveHeader" novalidate>
-            <h2>Datos de la factura</h2>
-            <p v-if="invoice" class="invoice-form-state">Borrador #{{ invoice.id }} · Los totales se calculan al emitir.</p>
-            <div class="invoice-form-grid">
-              <div v-for="field in headerFields" :key="field.key" class="invoice-form-field">
-                <label :for="field.key">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
-                <Select v-if="field.options" :input-id="field.key" v-model="form[field.key]" :options="field.options === 'points' ? activePoints : field.options" option-label="label" option-value="value" placeholder="Seleccioná" :disabled="busy || uncertain" :invalid="!!errors[field.key]" />
-                <InputText v-else :id="field.key" v-model="form[field.key]" :type="field.type || 'text'" :maxlength="field.maxlength" :disabled="busy || uncertain" :invalid="!!errors[field.key]" />
-                <small v-if="errors[field.key]" class="invoice-form-error">{{ errors[field.key] }}</small>
-                <small v-if="field.key === 'receiver_document_number' && taxLookupState" class="invoice-form-state" role="status">{{ taxLookupState === 'loading' ? 'Consultando datos fiscales...' : taxLookupState === 'success' ? 'Datos fiscales consultados.' : 'No se pudieron obtener datos fiscales. Podés completarlos manualmente.' }}</small>
-              </div>
+  <div class="invoice-page">
+    <div class="invoice-shell">
+      <header class="invoice-header">
+        <div class="invoice-header-main">
+          <span class="invoice-header-icon" aria-hidden="true"><FileText :size="22" /></span>
+          <div class="invoice-header-text">
+            <div class="invoice-header-title">
+              <h1>Facturas</h1>
+              <Tag
+                v-if="invoice"
+                class="invoice-status-tag"
+                :value="statusLabels[invoice.status] ?? invoice.status"
+                :severity="statusSeverity[invoice.status] ?? 'secondary'"
+              />
+              <span v-if="pendingChanges" class="invoice-pending">Cambios sin guardar</span>
             </div>
-            <div class="invoice-form-actions"><Button type="submit" class="invoice-save-btn" :disabled="busy || uncertain || itemOpen || !activePoints.length" :loading="busy" label="Guardar borrador" /></div>
-          </form>
-          <section class="invoice-form-items">
-            <h2>Ítems</h2>
-            <p v-if="!invoice" class="invoice-form-state">Guardá la cabecera del borrador para agregar ítems.</p>
-            <template v-else>
-              <DataTable :value="invoice.items" data-key="id" scrollable>
-                <template #empty>El borrador todavía no tiene ítems.</template>
-                <Column field="description" header="Descripción" /><Column field="quantity" header="Cantidad" /><Column field="unit_price" header="Precio unitario" /><Column field="discount" header="Descuento (%)" />
-                <Column header="Tratamiento"><template #body="{ data }">{{ treatmentLabels[data.tax_treatment] }}</template></Column>
-                <Column header="IVA"><template #body="{ data }">{{ data.vat_rate === null ? '—' : rateLabels[data.vat_rate] }}</template></Column>
-                <Column header="Acciones"><template #body="{ data }"><div class="invoice-form-actions"><Button type="button" label="Editar" size="small" severity="secondary" outlined :disabled="busy || uncertain" @click="editItem(data)" /><Button type="button" label="Quitar" size="small" severity="danger" outlined :disabled="busy || uncertain" @click="removeItem(data)" /></div></template></Column>
-              </DataTable>
-              <Button v-if="!itemOpen" class="invoice-form-add" type="button" label="Agregar ítem" severity="secondary" outlined :disabled="busy || uncertain" @click="addItem" />
-              <form v-else class="invoice-item-form" @submit.prevent="saveItem" novalidate>
-                <h3>{{ itemId === null ? 'Nuevo ítem' : 'Editar ítem' }}</h3>
-                <div class="invoice-form-grid">
-                  <div v-for="field in itemFields" :key="field.key" class="invoice-form-field">
-                    <label :for="`item-${field.key}`">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
-                    <Select v-if="field.options" :input-id="`item-${field.key}`" v-model="item[field.key]" :options="field.options" option-label="label" option-value="value" placeholder="Seleccioná" :show-clear="field.key === 'vat_rate'" :disabled="busy || uncertain" :invalid="!!itemErrors[field.key]" />
-                    <InputText v-else :id="`item-${field.key}`" v-model="item[field.key]" :maxlength="field.maxlength" :inputmode="field.key === 'description' ? undefined : 'decimal'" :disabled="busy || uncertain" :invalid="!!itemErrors[field.key]" />
-                    <small v-if="itemErrors[field.key]" class="invoice-form-error">{{ itemErrors[field.key] }}</small>
-                  </div>
+            <p>{{ headerSubtitle }}</p>
+          </div>
+        </div>
+
+        <div v-if="ready" class="invoice-header-tools">
+          <div class="invoice-drafts">
+            <label for="draft-select" class="invoice-sr-only">Retomar borrador</label>
+            <Select
+              input-id="draft-select"
+              :model-value="null"
+              :options="drafts"
+              option-label="label"
+              option-value="id"
+              :placeholder="`Retomar borrador (${drafts.length})`"
+              :filter="drafts.length > 8"
+              filter-placeholder="Buscar borrador"
+              empty-message="No hay borradores guardados."
+              :disabled="busy || uncertain"
+              @update:model-value="resumeDraft"
+            />
+          </div>
+          <button
+            v-tooltip.bottom="'Nueva factura'"
+            type="button"
+            class="invoice-icon-button invoice-icon-button-compact"
+            aria-label="Nueva factura"
+            :disabled="busy || uncertain"
+            @click="newInvoice"
+          >
+            <Plus :size="18" aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      <div v-if="ready && hasAlerts" class="invoice-alerts">
+        <div v-if="uncertain" class="invoice-alert" role="alert">
+          <AlertCircle :size="16" aria-hidden="true" />
+          <p>
+            {{ uncertainMessage }}
+            <RouterLink to="/billing/invoices">Consultar comprobantes</RouterLink>
+          </p>
+        </div>
+        <p v-if="errorMessage" class="invoice-alert" role="alert">
+          <AlertCircle :size="16" aria-hidden="true" />
+          <span>{{ errorMessage }}</span>
+        </p>
+        <p v-if="!activePoints.length" class="invoice-alert invoice-alert-info">
+          <span>
+            No hay puntos de venta activos.
+            <RouterLink :to="`/companies/${activeCompany?.id}/edit#puntos-de-venta`">Administrar puntos de venta</RouterLink>
+          </span>
+        </p>
+      </div>
+
+      <div class="invoice-body">
+        <div v-if="!activeCompany" class="invoice-state-block">
+          <span class="invoice-state-icon" aria-hidden="true"><Building2 :size="26" /></span>
+          <p class="invoice-state-title">Seleccioná una compañía para trabajar con facturas.</p>
+        </div>
+
+        <div v-else-if="loading" class="invoice-state-block" role="status">
+          <p class="invoice-state-title">Cargando datos de facturación...</p>
+        </div>
+
+        <div v-else-if="loadError" class="invoice-state-block" role="alert">
+          <p class="invoice-state-title">{{ loadError }}</p>
+          <RouterLink v-if="missingProfile" :to="`/companies/${activeCompany?.id}/edit#perfil-fiscal`" class="invoice-link">Configurar perfil fiscal</RouterLink>
+          <Button v-else label="Reintentar" severity="secondary" outlined @click="loadInitial" />
+        </div>
+
+        <div v-else class="invoice-columns">
+          <div class="invoice-form-area">
+            <section v-if="!isDraftView" class="invoice-section" aria-labelledby="invoice-section-issued">
+              <header class="invoice-section-head">
+                <span class="invoice-section-icon" aria-hidden="true"><ReceiptText :size="17" /></span>
+                <h2 id="invoice-section-issued" class="invoice-section-title">Factura {{ invoice.status === 'issued' ? 'emitida' : 'cancelada' }}</h2>
+              </header>
+              <dl class="invoice-readonly">
+                <div class="invoice-readonly-item">
+                  <dt>Número</dt>
+                  <dd>{{ invoice.formatted_number ?? '—' }}</dd>
                 </div>
-                <div class="invoice-form-actions"><Button type="submit" label="Guardar ítem" :disabled="busy || uncertain" /><Button type="button" label="Cancelar" severity="secondary" outlined :disabled="busy" @click="itemOpen = false" /></div>
+                <div class="invoice-readonly-item">
+                  <dt>Estado</dt>
+                  <dd>{{ statusLabels[invoice.status] ?? invoice.status }}</dd>
+                </div>
+                <div class="invoice-readonly-item">
+                  <dt>Fecha de emisión</dt>
+                  <dd>{{ invoice.issue_date ? formatDate(invoice.issue_date) : '—' }}</dd>
+                </div>
+              </dl>
+              <p class="invoice-state">Una factura emitida no se puede modificar.</p>
+              <RouterLink to="/billing/invoices" class="invoice-link">Consultar comprobantes</RouterLink>
+            </section>
+
+            <template v-else>
+              <form id="invoice-header-form" class="invoice-form" novalidate @submit.prevent="saveHeader">
+                <section
+                  v-for="section in headerSections"
+                  :key="section.id"
+                  class="invoice-section"
+                  :aria-labelledby="`invoice-section-${section.id}`"
+                >
+                  <header class="invoice-section-head">
+                    <span class="invoice-section-icon" aria-hidden="true"><component :is="section.icon" :size="17" /></span>
+                    <h2 :id="`invoice-section-${section.id}`" class="invoice-section-title">{{ section.title }}</h2>
+                  </header>
+
+                  <div class="invoice-fields">
+                    <template v-for="field in sectionFields(section)" :key="field.key">
+                      <div :class="['invoice-field', `invoice-field-${field.key}`, { 'invoice-field-invalid': errors[field.key] }]">
+                        <label :for="field.key">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
+                        <Select
+                          v-if="field.options"
+                          :input-id="field.key"
+                          v-model="form[field.key]"
+                          :options="field.options === 'points' ? activePoints : field.options"
+                          option-label="label"
+                          option-value="value"
+                          placeholder="Seleccioná"
+                          :disabled="busy || uncertain"
+                          :invalid="!!errors[field.key]"
+                        />
+                        <InputText
+                          v-else
+                          :id="field.key"
+                          v-model="form[field.key]"
+                          :type="field.type || 'text'"
+                          :maxlength="field.maxlength"
+                          :disabled="busy || uncertain"
+                          :invalid="!!errors[field.key]"
+                        />
+                        <small v-if="errors[field.key]" class="invoice-field-error" role="alert">{{ errorText(errors[field.key]) }}</small>
+                      </div>
+
+                      <p
+                        v-if="field.key === 'receiver_document_number' && lookupMessage"
+                        :class="['invoice-lookup', `invoice-lookup-${taxLookupState}`]"
+                        role="status"
+                      >
+                        <span v-if="taxLookupState === 'loading'" class="invoice-lookup-spinner" aria-hidden="true"></span>
+                        <CircleCheck v-else-if="taxLookupState === 'success'" :size="15" aria-hidden="true" />
+                        <AlertCircle v-else :size="15" aria-hidden="true" />
+                        <span>{{ lookupMessage }}</span>
+                      </p>
+                    </template>
+                  </div>
+                </section>
               </form>
-              <p class="invoice-form-state">Los importes del borrador son los guardados por el backend; se calculan al emitir. Total actual: {{ invoice.total }}.</p>
-              <div class="invoice-form-actions"><Button type="button" label="Emitir factura" :disabled="busy || uncertain || itemOpen || headerDirty || !invoice.items.length || !activePoints.some(point => point.value === form.point_of_sale)" @click="confirmIssue = true" /><RouterLink to="/billing/invoices">Ver comprobantes</RouterLink></div>
+
+              <section class="invoice-section invoice-items" aria-labelledby="invoice-section-items">
+                <header class="invoice-section-head">
+                  <span class="invoice-section-icon" aria-hidden="true"><ClipboardList :size="17" /></span>
+                  <h2 id="invoice-section-items" class="invoice-section-title">Ítems</h2>
+                </header>
+
+                <p v-if="!invoice" class="invoice-state">Guardá la cabecera del borrador para agregar ítems.</p>
+                <template v-else>
+                  <DataTable :value="invoice.items" data-key="id" scrollable>
+                    <template #empty>El borrador todavía no tiene ítems.</template>
+                    <Column field="description" header="Descripción" /><Column field="quantity" header="Cantidad" /><Column field="unit_price" header="Precio unitario" /><Column field="discount" header="Descuento (%)" />
+                    <Column header="Tratamiento"><template #body="{ data }">{{ treatmentLabels[data.tax_treatment] }}</template></Column>
+                    <Column header="IVA"><template #body="{ data }">{{ data.vat_rate === null ? '—' : rateLabels[data.vat_rate] }}</template></Column>
+                    <Column header="Acciones"><template #body="{ data }"><div class="invoice-form-actions"><Button type="button" label="Editar" size="small" severity="secondary" outlined :disabled="busy || uncertain" @click="editItem(data)" /><Button type="button" label="Quitar" size="small" severity="danger" outlined :disabled="busy || uncertain" @click="removeItem(data)" /></div></template></Column>
+                  </DataTable>
+
+                  <Button v-if="!itemOpen" class="invoice-form-add" type="button" label="Agregar ítem" severity="secondary" outlined :disabled="busy || uncertain" @click="addItem" />
+                  <form v-else class="invoice-item-form" novalidate @submit.prevent="saveItem">
+                    <h3>{{ itemId === null ? 'Nuevo ítem' : 'Editar ítem' }}</h3>
+                    <div class="invoice-form-grid">
+                      <div v-for="field in itemFields" :key="field.key" class="invoice-form-field">
+                        <label :for="`item-${field.key}`">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
+                        <Select v-if="field.options" :input-id="`item-${field.key}`" v-model="item[field.key]" :options="field.options" option-label="label" option-value="value" placeholder="Seleccioná" :show-clear="field.key === 'vat_rate'" :disabled="busy || uncertain" :invalid="!!itemErrors[field.key]" />
+                        <InputText v-else :id="`item-${field.key}`" v-model="item[field.key]" :maxlength="field.maxlength" :inputmode="field.key === 'description' ? undefined : 'decimal'" :disabled="busy || uncertain" :invalid="!!itemErrors[field.key]" />
+                        <small v-if="itemErrors[field.key]" class="invoice-form-error">{{ errorText(itemErrors[field.key]) }}</small>
+                      </div>
+                    </div>
+                    <div class="invoice-form-actions invoice-item-actions"><Button type="submit" label="Guardar ítem" :disabled="busy || uncertain" /><Button type="button" label="Cancelar" severity="secondary" outlined :disabled="busy" @click="itemOpen = false" /></div>
+                  </form>
+                </template>
+              </section>
             </template>
-          </section>
-        </template>
-      </template>
-    </section>
+          </div>
+
+          <aside class="invoice-summary" aria-labelledby="invoice-summary-title">
+            <header class="invoice-section-head">
+              <span class="invoice-section-icon" aria-hidden="true"><ReceiptText :size="17" /></span>
+              <h2 id="invoice-summary-title" class="invoice-section-title">Resumen</h2>
+            </header>
+
+            <dl class="invoice-summary-list">
+              <div class="invoice-summary-row">
+                <dt>Tipo de comprobante</dt>
+                <dd :class="{ 'invoice-muted': !summaryType }">{{ summaryType ?? 'Sin definir' }}</dd>
+              </div>
+              <div class="invoice-summary-row">
+                <dt>Punto de venta</dt>
+                <dd :class="{ 'invoice-muted': !summaryPoint }">{{ summaryPoint ?? 'Sin definir' }}</dd>
+              </div>
+              <div class="invoice-summary-row">
+                <dt>Ítems</dt>
+                <dd :class="{ 'invoice-muted': itemsCount === null }">{{ itemsCount ?? '—' }}</dd>
+              </div>
+            </dl>
+
+            <div class="invoice-summary-sub">
+              <h3>Importes</h3>
+              <span :class="['invoice-chip', amountsDefinitive ? 'invoice-chip-final' : 'invoice-chip-prelim']">{{ amountsLabel }}</span>
+            </div>
+
+            <dl class="invoice-summary-list">
+              <div v-for="row in amountRows" :key="row.key" class="invoice-summary-row">
+                <dt>{{ row.label }}</dt>
+                <dd v-if="amountView(row.key).pending" class="invoice-muted">Pendiente</dd>
+                <dd v-else>{{ amountView(row.key).text }}</dd>
+              </div>
+            </dl>
+
+            <ul v-if="taxRows.length" class="invoice-taxes" aria-label="Impuestos">
+              <li v-for="tax in taxRows" :key="tax.id">
+                IVA {{ tax.vat_rate === null ? '—' : rateLabels[tax.vat_rate] }} · Base: {{ formatAmount(tax.base_amount) }} · Importe: {{ formatAmount(tax.amount) }}
+              </li>
+            </ul>
+
+            <dl class="invoice-total">
+              <dt>Total</dt>
+              <dd v-if="amountView('total').pending" class="invoice-total-pending">Pendiente de cálculo</dd>
+              <dd v-else>{{ amountView('total').text }}</dd>
+            </dl>
+
+            <p v-if="!amountsDefinitive" class="invoice-summary-note">Los importes se calculan al emitir.</p>
+            <p v-if="emitHint" class="invoice-summary-note">{{ emitHint }}</p>
+          </aside>
+        </div>
+      </div>
+
+      <footer class="invoice-bar" aria-label="Acciones de la factura">
+        <RouterLink
+          v-tooltip.top="'Volver al historial'"
+          to="/billing/invoices"
+          class="invoice-icon-button"
+          aria-label="Volver al historial"
+        >
+          <ArrowLeft :size="18" aria-hidden="true" />
+        </RouterLink>
+
+        <div v-if="ready" class="invoice-bar-actions">
+          <button
+            v-if="uncertain && invoice"
+            v-tooltip.top="'Comprobar estado'"
+            type="button"
+            class="invoice-icon-button"
+            aria-label="Comprobar estado"
+            :disabled="busy"
+            @click="checkInvoice"
+          >
+            <RefreshCw :size="18" aria-hidden="true" />
+          </button>
+          <button
+            v-if="isDraftView"
+            v-tooltip.top="'Guardar borrador'"
+            type="submit"
+            form="invoice-header-form"
+            :class="['invoice-icon-button', { 'is-busy': busy }]"
+            aria-label="Guardar borrador"
+            :aria-busy="busy"
+            :disabled="busy || uncertain || itemOpen || !activePoints.length"
+          >
+            <Save :size="18" aria-hidden="true" />
+          </button>
+          <button
+            v-if="invoice && isDraftView"
+            v-tooltip.top="'Emitir factura'"
+            type="button"
+            class="invoice-icon-button invoice-icon-button-primary"
+            aria-label="Emitir factura"
+            :disabled="emitDisabled"
+            @click="confirmIssue = true"
+          >
+            <Send :size="18" aria-hidden="true" />
+          </button>
+        </div>
+      </footer>
+    </div>
+
     <Dialog v-model:visible="confirmIssue" modal header="Confirmar emisión" :style="{ width: 'min(480px, 95vw)' }">
       <p>Se realizará una emisión interna dentro del ERP. El backend asignará el número y calculará los importes.</p>
-      <div class="invoice-form-actions"><Button label="Confirmar emisión" :disabled="busy" :loading="busy" @click="emitInvoice" /><Button label="Cancelar" severity="secondary" outlined :disabled="busy" @click="confirmIssue = false" /></div>
+      <div class="invoice-dialog-actions"><Button label="Confirmar emisión" :disabled="busy" :loading="busy" @click="emitInvoice" /><Button label="Cancelar" severity="secondary" outlined :disabled="busy" @click="confirmIssue = false" /></div>
     </Dialog>
-    <BackLink to="/billing" label="Volver a Facturación" />
   </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, RouterLink, useRouter } from 'vue-router'
-import BackLink from '../../components/BackLink.vue'
-import { FileText } from '@lucide/vue'
+import { AlertCircle, ArrowLeft, Building2, CalendarDays, CircleCheck, ClipboardList, FileText, Plus, ReceiptText, RefreshCw, Save, Send, UserRound } from '@lucide/vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
+import Tag from 'primevue/tag'
+import Tooltip from 'primevue/tooltip'
 import { invoiceTypes, taxTreatments as treatments, vatConditions, vatRates as rates } from '../../constants/billing.constants'
 import { createInvoice, createInvoiceItem, deleteInvoiceItem, getInvoice, getInvoices, getPointsOfSale, issueInvoice, updateInvoice, updateInvoiceItem } from '../../services/billing.service'
 import { clearSession } from '../../services/session.service'
@@ -97,6 +326,9 @@ import { useTaxLookup } from '../../composables/useTaxLookup'
 import { activeCompany, selectCompany } from '../../stores/company.store'
 import { showSaved } from '../../stores/saveConfirmation.store'
 import '../../assets/css/InvoiceFormPage.css'
+
+// Registro local de la directiva: evita tocar main.js
+const vTooltip = Tooltip
 
 /**
  * Convierte pares de valores y etiquetas en opciones.
@@ -106,6 +338,10 @@ import '../../assets/css/InvoiceFormPage.css'
 const options = entries => entries.map(([value, label]) => ({ value, label }))
 const treatmentLabels = Object.fromEntries(treatments.map(option => [option.value, option.label]))
 const rateLabels = Object.fromEntries(rates.map(option => [option.value, option.label]))
+const invoiceTypeLabels = Object.fromEntries(invoiceTypes.map(option => [option.value, option.label]))
+const statusLabels = { draft: 'Borrador', issued: 'Emitida', cancelled: 'Cancelada' }
+const statusSeverity = { draft: 'secondary', issued: 'success', cancelled: 'danger' }
+const amountFormat = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const headerFields = [
   { key: 'point_of_sale', label: 'Punto de venta', required: true, options: 'points' },
   { key: 'invoice_type', label: 'Tipo de factura', required: true, options: invoiceTypes },
@@ -122,6 +358,19 @@ const itemFields = [
   { key: 'unit_price', label: 'Precio unitario', required: true }, { key: 'discount', label: 'Descuento (%)' },
   { key: 'tax_treatment', label: 'Tratamiento fiscal', required: true, options: treatments }, { key: 'vat_rate', label: 'Alícuota IVA', options: rates }
 ]
+// Los campos de la cabecera se muestran agrupados en secciones; headerFields sigue siendo la fuente de las validaciones
+const fieldsByKey = Object.fromEntries(headerFields.map(field => [field.key, field]))
+const headerSections = [
+  { id: 'comprobante', title: 'Datos del comprobante', icon: FileText, keys: ['invoice_type', 'point_of_sale', 'concept'] },
+  { id: 'periodo', title: 'Período', icon: CalendarDays, keys: ['service_date_from', 'service_date_to', 'due_date'] },
+  { id: 'receptor', title: 'Receptor', icon: UserRound, keys: ['receiver_document_type', 'receiver_document_number', 'receiver_name', 'receiver_vat_condition', 'receiver_address'] }
+]
+const amountRows = [
+  { key: 'net_taxed', label: 'Neto gravado' },
+  { key: 'net_untaxed', label: 'Neto no gravado' },
+  { key: 'net_exempt', label: 'Exento' },
+  { key: 'vat_amount', label: 'IVA' }
+]
 /**
  * Prepara los valores iniciales de la cabecera de factura.
  * @version 1.0
@@ -129,7 +378,7 @@ const itemFields = [
  */
 const emptyHeader = () => ({ point_of_sale: null, invoice_type: null, concept: null, service_date_from: '', service_date_to: '', due_date: '', receiver_name: '', receiver_vat_condition: null, receiver_document_type: null, receiver_document_number: '', receiver_address: '' })
 /**
- * Prepara los valores iniciales de un ?tem.
+ * Prepara los valores iniciales de un ítem.
  * @version 1.0
  * @author Agustin
  */
@@ -169,6 +418,97 @@ const { state: taxLookupState, reset: resetTaxLookup } = useTaxLookup({
   onUnauthorized: unauthorized,
 })
 
+// Estado de la pantalla, solo para presentación
+const ready = computed(() => !!activeCompany.value && !loading.value && !loadError.value)
+const isDraftView = computed(() => !(invoice.value && invoice.value.status !== 'draft'))
+const pendingChanges = computed(() => headerDirty.value || itemOpen.value)
+const hasAlerts = computed(() => uncertain.value || !!errorMessage.value || !activePoints.value.length)
+const emitDisabled = computed(() =>
+  busy.value || uncertain.value || !invoice.value || itemOpen.value || headerDirty.value || !invoice.value.items.length || !activePoints.value.some(point => point.value === form.point_of_sale)
+)
+const lookupMessage = computed(() => {
+  if (!taxLookupState.value) return ''
+  if (taxLookupState.value === 'loading') return 'Consultando datos fiscales...'
+  if (taxLookupState.value === 'success') return 'Datos fiscales consultados.'
+  return 'No se pudieron obtener datos fiscales. Podés completarlos manualmente.'
+})
+const headerSubtitle = computed(() => {
+  if (!activeCompany.value) return 'Creá y emití facturas internas para la compañía activa.'
+  const company = activeCompany.value.name
+  if (!invoice.value) return `Nueva factura · ${company}`
+  if (invoice.value.status === 'draft') return `Borrador #${invoice.value.id} · ${company}`
+  return `${invoice.value.formatted_number ? `Factura ${invoice.value.formatted_number}` : `Factura #${invoice.value.id}`} · ${company}`
+})
+
+// Resumen lateral: usa solo lo que entrega el backend, sin cálculos fiscales
+const summaryType = computed(() => invoiceTypeLabels[form.invoice_type] ?? null)
+const summaryPoint = computed(() => activePoints.value.find(point => point.value === form.point_of_sale)?.label ?? invoice.value?.point_of_sale_number ?? null)
+const itemsCount = computed(() => (invoice.value ? invoice.value.items.length : null))
+const taxRows = computed(() => invoice.value?.taxes ?? [])
+const amountsDefinitive = computed(() => !!invoice.value && invoice.value.status !== 'draft')
+const amountsLabel = computed(() => {
+  if (amountsDefinitive.value) return 'Definitivos'
+  return [...amountRows.map(row => row.key), 'total'].some(key => !amountView(key).pending) ? 'Preliminares' : 'Pendientes de cálculo'
+})
+// Explica por qué no se puede emitir cuando la causa es previsible
+const emitHint = computed(() => {
+  if (!invoice.value || !isDraftView.value) return ''
+  if (headerDirty.value) return 'Guardá los cambios del borrador para poder emitir.'
+  if (itemOpen.value) return 'Terminá de cargar el ítem para poder emitir.'
+  if (!invoice.value.items.length) return 'Agregá al menos un ítem para poder emitir.'
+  if (!activePoints.value.some(point => point.value === form.point_of_sale)) return 'Elegí un punto de venta activo para poder emitir.'
+  return ''
+})
+
+/**
+ * Devuelve los campos de una sección de la cabecera.
+ * @version 1.0
+ * @author Thiago
+ */
+function sectionFields(section) {
+  return section.keys.map(key => fieldsByKey[key])
+}
+
+/**
+ * Convierte un error de campo (texto o lista de textos) en un texto para mostrar.
+ * @version 1.0
+ * @author Thiago
+ */
+function errorText(value) {
+  return Array.isArray(value) ? value.join(' ') : value
+}
+
+/**
+ * Formatea un importe que entrega el backend para mostrarlo (formato es-AR), sin calcular nada.
+ * @version 1.0
+ * @author Thiago
+ */
+function formatAmount(value) {
+  return amountFormat.format(Number(value))
+}
+
+/**
+ * Formatea una fecha ISO (AAAA-MM-DD) para mostrarla en pantalla.
+ * @version 1.0
+ * @author Thiago
+ */
+function formatDate(value) {
+  const [year, month, day] = value.split('-')
+  return `${day}/${month}/${year}`
+}
+
+/**
+ * Indica cómo mostrar un importe del comprobante: en un borrador los importes en cero no son un valor real, sino cálculo pendiente.
+ * @version 1.0
+ * @author Thiago
+ */
+function amountView(key) {
+  const raw = invoice.value?.[key]
+  if (raw === undefined || raw === null) return { pending: true, text: '' }
+  if (!amountsDefinitive.value && Number(raw) === 0) return { pending: true, text: '' }
+  return { pending: false, text: formatAmount(raw) }
+}
+
 /**
  * Confirma si se pueden descartar los cambios pendientes.
  * @version 1.0
@@ -178,7 +518,7 @@ function allowDiscard() {
   return !hasUnsaved.value || window.confirm('Hay cambios sin guardar o una operación en curso. ¿Querés continuar?')
 }
 /**
- * Advierte antes de abandonar la p?gina con cambios pendientes.
+ * Advierte antes de abandonar la página con cambios pendientes.
  * @version 1.0
  * @author Agustin
  */
@@ -215,7 +555,7 @@ function reset() {
 }
 
 /**
- * Gestiona una respuesta de sesi?n inv?lida.
+ * Gestiona una respuesta de sesión inválida.
  * @version 1.0
  * @author Agustin
  */
@@ -225,7 +565,7 @@ function unauthorized(error) {
 }
 
 /**
- * Carga los datos iniciales de la compa??a activa.
+ * Carga los datos iniciales de la compañía activa.
  * @version 1.0
  * @author Agustin
  */
@@ -342,19 +682,19 @@ async function saveHeader() {
 }
 
 /**
- * Prepara el formulario para agregar un ?tem.
+ * Prepara el formulario para agregar un ítem.
  * @version 1.0
  * @author Agustin
  */
 function addItem() { if (itemOpen.value && !allowDiscard()) return; Object.assign(item, emptyItem()); itemId.value = null; itemErrors.value = {}; itemOpen.value = true }
 /**
- * Carga un ?tem existente en el formulario de edici?n.
+ * Carga un ítem existente en el formulario de edición.
  * @version 1.0
  * @author Agustin
  */
 function editItem(data) { if (itemOpen.value && !allowDiscard()) return; for (const key of Object.keys(item)) item[key] = data[key]; itemId.value = data.id; itemErrors.value = {}; itemOpen.value = true }
 /**
- * Valida y guarda el ?tem del borrador.
+ * Valida y guarda el ítem del borrador.
  * @version 1.0
  * @author Agustin
  */
@@ -382,7 +722,7 @@ async function saveItem() {
   } finally { busy.value = false }
 }
 /**
- * Elimina un ?tem del borrador.
+ * Elimina un ítem del borrador.
  * @version 1.0
  * @author Agustin
  */
@@ -403,7 +743,7 @@ async function removeItem(entry) {
   } finally { busy.value = false }
 }
 /**
- * Solicita la emisi?n interna de la factura.
+ * Solicita la emisión interna de la factura.
  * @version 1.0
  * @author Agustin
  */
