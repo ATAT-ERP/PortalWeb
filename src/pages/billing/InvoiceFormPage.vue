@@ -173,6 +173,9 @@
 
                 <p v-if="!invoice" class="invoice-state">Guardá la cabecera del borrador para agregar ítems.</p>
                 <template v-else>
+                  <div v-if="incompatibleItems.length" class="invoice-alert" role="alert">
+                    <span>Revisá estos ítems antes de emitir una Factura C: {{ incompatibleItems.map(entry => `${entry.description} (ítem #${entry.id}: ${entry.tax_treatment === 'taxed' ? 'tratamiento gravado' : 'alícuota informada'})`).join(', ') }}. Editalos para corregirlos.</span>
+                  </div>
                   <DataTable :value="invoice.items" data-key="id" scrollable>
                     <template #empty>El borrador todavía no tiene ítems.</template>
                     <Column field="description" header="Descripción" /><Column field="quantity" header="Cantidad" /><Column field="unit_price" header="Precio unitario" /><Column field="discount" header="Descuento (%)" />
@@ -185,9 +188,9 @@
                   <form v-else class="invoice-item-form" novalidate @submit.prevent="saveItem">
                     <h3>{{ itemId === null ? 'Nuevo ítem' : 'Editar ítem' }}</h3>
                     <div class="invoice-form-grid">
-                      <div v-for="field in itemFields" :key="field.key" class="invoice-form-field">
+                      <div v-for="field in visibleItemFields" :key="field.key" class="invoice-form-field">
                         <label :for="`item-${field.key}`">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
-                        <Select v-if="field.options" :input-id="`item-${field.key}`" v-model="item[field.key]" :options="field.options" option-label="label" option-value="value" placeholder="Seleccioná" :show-clear="field.key === 'vat_rate'" :disabled="busy || uncertain" :invalid="!!itemErrors[field.key]" />
+                        <Select v-if="field.options" :input-id="`item-${field.key}`" v-model="item[field.key]" :options="field.key === 'tax_treatment' && isInvoiceC ? cTreatments : field.options" option-label="label" option-value="value" placeholder="Seleccioná" :show-clear="field.key === 'vat_rate'" :disabled="busy || uncertain" :invalid="!!itemErrors[field.key]" />
                         <InputText v-else :id="`item-${field.key}`" v-model="item[field.key]" :maxlength="field.maxlength" :inputmode="field.key === 'description' ? undefined : 'decimal'" :disabled="busy || uncertain" :invalid="!!itemErrors[field.key]" />
                         <small v-if="itemErrors[field.key]" class="invoice-form-error">{{ errorText(itemErrors[field.key]) }}</small>
                       </div>
@@ -227,7 +230,7 @@
 
             <dl class="invoice-summary-list">
               <div v-for="row in amountRows" :key="row.key" class="invoice-summary-row">
-                <dt>{{ row.label }}</dt>
+                <dt>{{ row.key === 'net_untaxed' && (invoice ? invoice.invoice_type : form.invoice_type) === 11 ? 'Subtotal sin IVA discriminado' : row.label }}</dt>
                 <dd v-if="amountView(row.key).pending" class="invoice-muted">Pendiente</dd>
                 <dd v-else>{{ amountView(row.key).text }}</dd>
               </div>
@@ -358,6 +361,7 @@ const itemFields = [
   { key: 'unit_price', label: 'Precio unitario', required: true }, { key: 'discount', label: 'Descuento (%)' },
   { key: 'tax_treatment', label: 'Tratamiento fiscal', required: true, options: treatments }, { key: 'vat_rate', label: 'Alícuota IVA', options: rates }
 ]
+const cTreatments = treatments.filter(option => option.value !== 'taxed')
 // Los campos de la cabecera se muestran agrupados en secciones; headerFields sigue siendo la fuente de las validaciones
 const fieldsByKey = Object.fromEntries(headerFields.map(field => [field.key, field]))
 const headerSections = [
@@ -403,6 +407,9 @@ const uncertainMessage = ref('')
 const confirmIssue = ref(false)
 const savedHeader = ref(JSON.stringify(emptyHeader()))
 const activePoints = computed(() => points.value.filter(point => point.is_active).map(point => ({ value: point.id, label: point.number })))
+const isInvoiceC = computed(() => invoice.value?.invoice_type === 11)
+const visibleItemFields = computed(() => isInvoiceC.value ? itemFields.filter(field => field.key !== 'vat_rate') : itemFields)
+const incompatibleItems = computed(() => isInvoiceC.value && isDraftView.value ? invoice.value.items.filter(entry => entry.tax_treatment === 'taxed' || entry.vat_rate !== null) : [])
 const headerDirty = computed(() => JSON.stringify(form) !== savedHeader.value)
 const hasUnsaved = computed(() => headerDirty.value || itemOpen.value || busy.value)
 let generation = 0
@@ -424,7 +431,7 @@ const isDraftView = computed(() => !(invoice.value && invoice.value.status !== '
 const pendingChanges = computed(() => headerDirty.value || itemOpen.value)
 const hasAlerts = computed(() => uncertain.value || !!errorMessage.value || !activePoints.value.length)
 const emitDisabled = computed(() =>
-  busy.value || uncertain.value || !invoice.value || itemOpen.value || headerDirty.value || !invoice.value.items.length || !activePoints.value.some(point => point.value === form.point_of_sale)
+  busy.value || uncertain.value || !invoice.value || itemOpen.value || headerDirty.value || !invoice.value.items.length || incompatibleItems.value.length > 0 || !activePoints.value.some(point => point.value === form.point_of_sale)
 )
 const lookupMessage = computed(() => {
   if (!taxLookupState.value) return ''
@@ -456,6 +463,7 @@ const emitHint = computed(() => {
   if (headerDirty.value) return 'Guardá los cambios del borrador para poder emitir.'
   if (itemOpen.value) return 'Terminá de cargar el ítem para poder emitir.'
   if (!invoice.value.items.length) return 'Agregá al menos un ítem para poder emitir.'
+  if (incompatibleItems.value.length) return 'Revisá los ítems incompatibles: una Factura C no puede discriminar IVA.'
   if (!activePoints.value.some(point => point.value === form.point_of_sale)) return 'Elegí un punto de venta activo para poder emitir.'
   return ''
 })
@@ -686,7 +694,7 @@ async function saveHeader() {
  * @version 1.0
  * @author Agustin
  */
-function addItem() { if (itemOpen.value && !allowDiscard()) return; Object.assign(item, emptyItem()); itemId.value = null; itemErrors.value = {}; itemOpen.value = true }
+function addItem() { if (itemOpen.value && !allowDiscard()) return; Object.assign(item, emptyItem()); if (isInvoiceC.value) item.tax_treatment = 'not_discriminated'; itemId.value = null; itemErrors.value = {}; itemOpen.value = true }
 /**
  * Carga un ítem existente en el formulario de edición.
  * @version 1.0
@@ -702,6 +710,7 @@ async function saveItem() {
   if (busy.value || uncertain.value) return
   itemErrors.value = {}; errorMessage.value = ''
   for (const field of itemFields.filter(field => field.required)) if (item[field.key] === null || !String(item[field.key]).trim()) itemErrors.value[field.key] = 'Este campo es obligatorio.'
+  if (isInvoiceC.value && item.tax_treatment === 'taxed') itemErrors.value.tax_treatment = 'Seleccioná un tratamiento compatible con Factura C.'
   if (item.quantity && (!/^\d{1,8}(\.\d{1,2})?$/.test(item.quantity) || !/[1-9]/.test(item.quantity))) itemErrors.value.quantity = 'Ingresá una cantidad positiva con hasta dos decimales.'
   if (item.unit_price && !/^\d{1,12}(\.\d{1,2})?$/.test(item.unit_price)) itemErrors.value.unit_price = 'Ingresá un precio no negativo con hasta dos decimales.'
   if (item.discount && (!/^\d{1,3}(\.\d{1,2})?$/.test(item.discount) || Number(item.discount) > 100)) itemErrors.value.discount = 'Ingresá un descuento entre 0 y 100, con hasta dos decimales.'
@@ -709,7 +718,7 @@ async function saveItem() {
   const version = generation; const companyId = activeCompany.value.id; const invoiceId = invoice.value.id; const id = itemId.value
   busy.value = true
   try {
-    const payload = { ...item, discount: item.discount || '0.00' }
+    const payload = { ...item, discount: item.discount || '0.00', vat_rate: item.tax_treatment === 'taxed' ? item.vat_rate : null }
     const result = id === null ? await createInvoiceItem(companyId, invoiceId, payload) : await updateInvoiceItem(companyId, invoiceId, id, payload)
     if (version !== generation) return
     if (id === null) invoice.value.items.push(result)
@@ -748,7 +757,7 @@ async function removeItem(entry) {
  * @author Agustin
  */
 async function emitInvoice() {
-  if (busy.value || uncertain.value || !invoice.value || headerDirty.value || itemOpen.value) return
+  if (busy.value || uncertain.value || !invoice.value || headerDirty.value || itemOpen.value || incompatibleItems.value.length) return
   const version = generation; const companyId = activeCompany.value.id; const invoiceId = invoice.value.id
   busy.value = true; errorMessage.value = ''
   try {
@@ -759,7 +768,11 @@ async function emitInvoice() {
     if (version !== generation) return
     confirmIssue.value = false
     if (!error.status || error.status >= 500) { uncertain.value = true; uncertainMessage.value = 'No se pudo confirmar la emisión. Comprobá el estado antes de volver a intentar.' }
-    else displayError(error, errors)
+    else if (error.status === 400 && ['receivable_account', 'revenue_account', 'vat_account'].some(key => error.errors?.[key])) {
+      const names = { receivable_account: 'créditos por ventas', revenue_account: 'ingresos', vat_account: 'IVA' }
+      const missing = Object.keys(names).filter(key => error.errors[key]).map(key => names[key]).join(', ')
+      errorMessage.value = `Revisá la configuración contable del perfil fiscal: la cuenta de ${missing} debe estar activa y ser del tipo correspondiente. Configurala en el perfil fiscal de la compañía y volvé a intentar.`
+    } else displayError(error, errors)
   } finally { busy.value = false }
 }
 </script>

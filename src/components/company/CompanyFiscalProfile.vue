@@ -77,6 +77,20 @@
           </div>
         </div>
 
+        <p v-if="accountsError" class="company-fiscal-message" role="alert">
+          {{ accountsError }} <button type="button" class="company-fiscal-retry" @click="loadAccounts">Reintentar</button>
+        </p>
+        <div class="company-fiscal-grid">
+          <div v-for="field in accountFields" :key="field.key" class="company-field" :class="{ 'company-field-invalid': fieldErrors[field.key] }">
+            <label :for="`fiscal-${field.key}`">{{ field.label }}{{ field.key === 'vat_account' ? ' (opcional)' : '' }}</label>
+            <Select :input-id="`fiscal-${field.key}`" v-model="form[field.key]" :options="accountOptions(field)"
+              option-label="label" option-value="value" option-disabled="disabled" placeholder="Sin configurar"
+              show-clear filter :loading="isLoadingAccounts" :disabled="isSaving || isLoadingAccounts || !!accountsError"
+              :invalid="!!fieldErrors[field.key]" :aria-describedby="fieldErrors[field.key] ? `fiscal-${field.key}-error` : undefined"
+              @update:model-value="fieldErrors[field.key] = ''" />
+            <span v-if="fieldErrors[field.key]" :id="`fiscal-${field.key}-error`" class="company-field-error" role="alert">{{ fieldErrors[field.key] }}</span>
+          </div>
+        </div>
         <p v-if="saveError" class="company-fiscal-message" role="alert">{{ saveError }}</p>
       </form>
 
@@ -131,6 +145,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Landmark, Pencil, Plus, Save, X } from '@lucide/vue'
+import Select from 'primevue/select'
+import { getAccounts } from '../../services/accounting.service'
 import Tooltip from 'primevue/tooltip'
 import { vatConditions } from '../../constants/billing.constants'
 import { createFiscalProfile, getFiscalProfile, updateFiscalProfile } from '../../services/billing.service'
@@ -154,12 +170,20 @@ const route = useRoute()
 const sectionRef = ref(null)
 const headButtonRef = ref(null)
 
-const emptyForm = () => ({ vat_condition: null, gross_income: '', business_start_date: '' })
-const emptyErrors = () => ({ vat_condition: '', gross_income: '', business_start_date: '' })
+const accountFields = [
+  { key: 'receivable_account', label: 'Cuenta de créditos por ventas', type: 'ASSET' },
+  { key: 'revenue_account', label: 'Cuenta de ingresos', type: 'REVENUE' },
+  { key: 'vat_account', label: 'Cuenta de IVA', type: 'LIABILITY' }
+]
+const emptyForm = () => ({ vat_condition: null, gross_income: '', business_start_date: '', receivable_account: null, revenue_account: null, vat_account: null })
+const emptyErrors = () => ({ vat_condition: '', gross_income: '', business_start_date: '', receivable_account: '', revenue_account: '', vat_account: '' })
 const formFromProfile = profile => ({
   vat_condition: profile.vat_condition,
   gross_income: profile.gross_income ?? '',
-  business_start_date: profile.business_start_date ?? ''
+  business_start_date: profile.business_start_date ?? '',
+  receivable_account: profile.receivable_account,
+  revenue_account: profile.revenue_account,
+  vat_account: profile.vat_account
 })
 
 // Perfil guardado en el servidor; null significa que la compañía todavía no lo configuró (estado válido)
@@ -171,6 +195,9 @@ const isLoading = ref(false)
 const isSaving = ref(false)
 const loadError = ref('')
 const saveError = ref('')
+const accounts = ref([])
+const accountsError = ref('')
+const isLoadingAccounts = ref(false)
 let loadId = 0
 let companyVersion = 0
 
@@ -189,6 +216,9 @@ watch(isPending, value => emit('pending-change', value), { immediate: true })
 watch(() => props.companyId, () => {
   companyVersion++
   profile.value = null
+  accounts.value = []
+  accountsError.value = ''
+  isLoadingAccounts.value = false
   editing.value = false
   isSaving.value = false
   saveError.value = ''
@@ -254,16 +284,40 @@ async function loadProfile() {
   }
 }
 
-/**
- * Abre el formulario: con los valores guardados si el perfil existe, o vacío si se va a configurar por primera vez.
- * @version 1.0
- * @author Thiago
- */
+/** Devuelve cuentas activas del tipo requerido y conserva visible una referencia no disponible. @version 1.0 */
+function accountOptions(field) {
+  const options = accounts.value.filter(account => account.is_active && account.account_type === field.type)
+    .map(account => ({ value: account.id, label: `${account.code} — ${account.name}` }))
+  const selected = form[field.key]
+  if (selected !== null && !options.some(option => option.value === selected)) {
+    const account = accounts.value.find(entry => entry.id === selected)
+    options.unshift({ value: selected, label: account ? `${account.code} — ${account.name} (no disponible)` : `Cuenta #${selected} (no disponible)`, disabled: true })
+  }
+  return options
+}
+
+/** Consulta el plan de cuentas de la compañía en edición. @version 1.0 */
+async function loadAccounts() {
+  const version = companyVersion
+  isLoadingAccounts.value = true
+  accountsError.value = ''
+  try {
+    const result = await getAccounts(props.companyId)
+    if (version === companyVersion) accounts.value = result
+  } catch (error) {
+    if (version === companyVersion && !handleUnauthorized(error)) accountsError.value = 'No se pudieron cargar las cuentas contables.'
+  } finally {
+    if (version === companyVersion) isLoadingAccounts.value = false
+  }
+}
+
+/** Abre el formulario y carga las cuentas de la compañía. @version 1.1 */
 function startEditing() {
   Object.assign(form, profile.value ? formFromProfile(profile.value) : emptyForm())
   Object.assign(fieldErrors, emptyErrors())
   saveError.value = ''
   editing.value = true
+  loadAccounts()
   nextTick(() => document.getElementById('fiscal-vat-condition')?.focus())
 }
 
@@ -282,8 +336,8 @@ function cancelEditing() {
 }
 
 /**
- * Valida y guarda el perfil fiscal. Solo actualiza esta sección con la respuesta del servidor.
- * @version 1.0
+ * Guarda el perfil fiscal y comprueba las cuentas recuperadas.
+ * @version 1.1
  * @author Agustin
  */
 async function saveProfile() {
@@ -298,11 +352,27 @@ async function saveProfile() {
   const version = companyVersion
   const creating = profile.value === null
   const payload = { vat_condition: form.vat_condition, gross_income: form.gross_income, business_start_date: form.business_start_date || null }
+  for (const field of accountFields) {
+    if (creating || form[field.key] !== profile.value[field.key]) payload[field.key] = form[field.key]
+  }
   isSaving.value = true
   try {
-    const result = creating ? await createFiscalProfile(companyId, payload) : await updateFiscalProfile(companyId, payload)
+    const saved = creating ? await createFiscalProfile(companyId, payload) : await updateFiscalProfile(companyId, payload)
+    if (version !== companyVersion) return
+    profile.value = saved
+    let result
+    try {
+      result = await getFiscalProfile(companyId)
+    } catch (error) {
+      if (version === companyVersion && !handleUnauthorized(error)) saveError.value = 'El perfil se guardó, pero no se pudo comprobar su persistencia. Volvé a cargar la página.'
+      return
+    }
     if (version !== companyVersion) return
     profile.value = result
+    if (accountFields.some(field => result[field.key] !== form[field.key])) {
+      saveError.value = 'El perfil se guardó, pero las cuentas recuperadas no coinciden con las seleccionadas. Revisá la configuración.'
+      return
+    }
     editing.value = false
     showSaved('Perfil fiscal guardado correctamente.')
     emit('profile-saved')
