@@ -1,6 +1,4 @@
 .documents-page {
-  /* El layout responde al ancho real del contenido, no al de la ventana */
-  container: documents / inline-size;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
@@ -9,6 +7,7 @@
 /* Encabezado */
 .documents-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
 }
@@ -25,52 +24,75 @@
   color: var(--color-surface-raised);
 }
 
-.documents-header h1 {
+.documents-header-text {
+  flex: 1;
+  min-width: 14rem;
+}
+
+.documents-header-text h1 {
   margin: 0 0 0.2rem;
   font-size: 1.4rem;
   font-weight: 650;
   color: var(--color-text-primary);
 }
 
-.documents-header p {
+.documents-header-text p {
   margin: 0;
   font-size: 0.88rem;
   color: var(--color-text-secondary);
 }
 
-/* Layout: una columna por defecto, dos en escritorio (ver @container al final) */
-.documents-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
+/* Botones principales (cabecera y formulario de carga) */
+.documents-upload-button,
+.documents-submit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.2rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 10px;
+  background: var(--color-accent-background);
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.documents-list-card {
-  min-width: 0;
+.documents-submit-button {
+  align-self: stretch;
+  padding-block: 0.7rem;
 }
 
-.documents-upload-card {
-  max-width: 40rem;
+.documents-upload-button:hover:not(:disabled),
+.documents-submit-button:hover:not(:disabled) {
+  background: var(--color-accent);
+  color: #fff;
 }
 
-/* Tarjetas */
+.documents-upload-button:disabled,
+.documents-submit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.documents-upload-button:focus-visible,
+.documents-submit-button:focus-visible,
+.documents-download-button:focus-visible,
+.documents-icon-button:focus-visible {
+  outline: 2px solid var(--color-highlight);
+  outline-offset: 2px;
+}
+
+/* Tarjeta contenedora */
 .documents-card {
-  padding: 1.6rem;
+  padding: 1.4rem;
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-card);
-}
-
-.documents-card-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 650;
-  color: var(--color-text-primary);
-}
-
-.documents-upload-card .documents-card-title {
-  margin-bottom: 1.1rem;
 }
 
 .documents-sr-only {
@@ -85,30 +107,18 @@
   white-space: nowrap;
 }
 
-/* Cabecera del listado */
-.documents-list-header {
+/* Barra de búsqueda */
+.documents-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 0.75rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--color-border);
 }
 
-.documents-count {
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  background: var(--color-background);
-  color: var(--color-text-secondary);
-  font-size: 0.78rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-/* Búsqueda */
 .documents-search {
   position: relative;
-  margin-top: 1rem;
+  flex: 1 1 16rem;
+  min-width: 0;
 }
 
 .documents-search-icon {
@@ -123,6 +133,16 @@
 .documents-search input {
   width: 100%;
   padding: 0.65rem 0.85rem 0.65rem 2.5rem;
+}
+
+.documents-count {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--color-background);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* Campos de texto y archivo (compartidos) */
@@ -188,7 +208,7 @@
   font-size: 0.88rem;
 }
 
-.documents-list-card .documents-message {
+.documents-card .documents-message {
   margin-top: 1rem;
 }
 
@@ -219,77 +239,168 @@
   color: var(--color-text-primary);
 }
 
-/* Tabla */
-.documents-table-wrapper {
-  margin-top: 0.5rem;
-  overflow-x: auto;
+/* Grilla de documentos */
+.documents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.documents-table {
-  width: 100%;
-  min-width: 600px;
-  border-collapse: collapse;
-  font-size: 0.84rem;
-  color: var(--color-text-secondary);
+.documents-file {
+  --doc-tone: var(--color-text-secondary);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.documents-table th,
-.documents-table td {
-  padding: 0.85rem 0.75rem;
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-  vertical-align: middle;
+/* Franja superior con el color del tipo de archivo */
+.documents-file::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--doc-tone);
 }
 
-.documents-table th {
-  padding-block: 0.6rem;
-  color: var(--color-text-secondary);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.documents-file:hover {
+  border-color: color-mix(in srgb, var(--doc-tone) 45%, var(--color-border));
+  box-shadow: var(--shadow-card);
 }
 
-.documents-table tbody tr:last-child td {
-  border-bottom: none;
+.documents-file-pdf { --doc-tone: var(--color-accent); }
+.documents-file-doc { --doc-tone: var(--color-text-secondary); }
+.documents-file-sheet { --doc-tone: var(--color-success); }
+.documents-file-image { --doc-tone: var(--color-text-primary); }
+.documents-file-other { --doc-tone: var(--color-text-secondary); }
+
+.documents-file-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1.1rem 1rem 0.85rem;
 }
 
-.documents-table tbody tr:hover {
-  background: var(--color-background);
+.documents-file-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
-.documents-table td:first-child {
-  word-break: break-word;
+.documents-file-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.65rem;
+  background: color-mix(in srgb, var(--doc-tone) 12%, var(--color-surface-raised));
+  color: var(--doc-tone);
 }
 
-.documents-table td strong {
-  display: block;
+.documents-file-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.documents-file-title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--color-text-primary);
+  font-size: 0.92rem;
   font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
-.documents-original-name {
-  display: block;
-  margin-top: 0.2rem;
+.documents-file-original {
+  margin: 0.2rem 0 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
   font-size: 0.76rem;
-}
-
-.documents-nowrap {
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.documents-type {
-  display: inline-block;
-  padding: 0.15rem 0.55rem;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-background);
+.documents-file-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
   color: var(--color-text-secondary);
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-size: 0.76rem;
 }
 
+.documents-file-meta > span:not(:first-child)::before {
+  content: '·';
+  margin-right: 0.5rem;
+  color: var(--color-text-disabled);
+}
+
+/* Chip de tipo: texto oscuro sobre fondo tonal para mantener el contraste */
+.documents-type {
+  display: inline-block;
+  padding: 0.12rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--doc-tone) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--doc-tone) 10%, var(--color-surface-raised));
+  color: var(--color-text-primary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* Acciones: solo íconos, con tooltip */
+.documents-file-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  padding: 0.4rem 0.6rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-background);
+}
+
+.documents-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.documents-icon-button:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.documents-icon-button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+/* Botón de texto (Reintentar en la vista previa) */
 .documents-download-button {
   display: inline-flex;
   align-items: center;
@@ -316,12 +427,7 @@
   cursor: not-allowed;
 }
 
-.documents-file-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
+/* Vista previa de Excel */
 .documents-excel-dialog {
   max-width: calc(100vw - 1.5rem);
 }
@@ -346,8 +452,8 @@
   height: 2.4rem;
   flex: 0 0 auto;
   border-radius: 0.65rem;
-  background: #e8f1ec;
-  color: #3f6c50;
+  background: color-mix(in srgb, var(--doc-tone, var(--color-text-secondary)) 14%, var(--color-surface-raised));
+  color: var(--doc-tone, var(--color-text-secondary));
 }
 
 .documents-preview-dialog-header > div {
@@ -553,7 +659,36 @@
   border-bottom: 0;
 }
 
-/* Formulario de subida */
+/* Vista previa de PDF e imágenes */
+.documents-preview-frame {
+  display: block;
+  width: 100%;
+  height: min(62vh, 640px);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-background);
+}
+
+.documents-preview-image-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: min(62vh, 640px);
+  padding: 0.75rem;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-background);
+}
+
+.documents-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(min(62vh, 640px) - 1.5rem);
+  object-fit: contain;
+}
+
+/* Formulario de carga (dentro del diálogo) */
 .documents-form {
   display: flex;
   flex-direction: column;
@@ -631,47 +766,13 @@
   background: var(--color-danger-background);
 }
 
-.documents-message-success {
-  border-left-color: var(--color-success);
-  background: var(--color-success-background);
-}
-
-.documents-submit-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: stretch;
-  gap: 0.5rem;
-  padding: 0.7rem 1.4rem;
-  border: none;
-  border-radius: 10px;
-  background: var(--color-text-primary);
-  color: var(--color-surface-raised);
-  font: inherit;
-  font-size: 0.88rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.documents-submit-button:hover:not(:disabled) {
-  background: var(--color-text-primary-hover);
-}
-
-.documents-submit-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.documents-download-button:focus-visible,
-.documents-submit-button:focus-visible {
-  outline: 2px solid var(--color-highlight);
-  outline-offset: 2px;
-}
-
 @media (max-width: 480px) {
   .documents-card {
-    padding: 1.2rem;
+    padding: 1.1rem;
+  }
+
+  .documents-upload-button {
+    width: 100%;
   }
 
   .documents-preview-dialog-header strong {
@@ -707,27 +808,19 @@
     min-width: 3rem;
     max-width: 3rem;
   }
-}
 
-/* Escritorio: dos columnas cuando el contenido mide al menos 1040px */
-@container documents (min-width: 1040px) {
-  .documents-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 21rem;
-    align-items: start;
-  }
-
-  .documents-upload-card {
-    position: sticky;
-    top: 5.5rem;
-    max-width: none;
+  .documents-preview-frame {
+    height: 55vh;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .documents-search input,
   .documents-field input,
+  .documents-file,
+  .documents-icon-button,
   .documents-download-button,
+  .documents-upload-button,
   .documents-submit-button {
     transition: none;
   }

@@ -24,6 +24,10 @@
   --color-accent-focus: rgba(202, 103, 113, 0.16);
   --color-highlight: #ca6771;
 
+  /* Éxito */
+  --color-success: #4f7a6b;
+  --color-success-background: rgba(79, 122, 107, 0.12);
+
   --color-danger: #ca6771;
   --color-danger-background: #f5e9eb;
   --color-danger-background-strong: rgba(202, 103, 113, 0.16);

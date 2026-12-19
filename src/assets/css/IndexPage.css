@@ -75,16 +75,16 @@
 }
 
 .index-header .index-login {
-  border-color: var(--landing-ink);
+  border-color: var(--landing-red-dark);
   color: var(--landing-surface);
-  background: var(--landing-ink);
+  background: var(--landing-red-dark);
   transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
 }
 
 .index-header .index-login:hover {
-  border-color: var(--landing-red-dark);
+  border-color: var(--landing-ink);
   color: var(--landing-surface);
-  background: var(--landing-red-dark);
+  background: var(--landing-ink);
   transform: translateY(-1px);
 }
 

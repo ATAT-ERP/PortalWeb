@@ -9,34 +9,143 @@
       <h2 id="invoices-title">Historial de comprobantes</h2>
       <p v-if="!activeCompany" class="invoices-state">Seleccioná una compañía para ver sus comprobantes.</p>
       <template v-else>
-        <form class="invoices-filters" @submit.prevent="loadInvoices">
-          <label>Tipo de documento<Select v-model="documentKind" :options="documentKinds" option-label="label" option-value="value" /></label>
-          <label>Receptor<InputText v-model="filters.receiver" placeholder="Nombre o documento" /></label>
-          <label>Número<InputText v-model="filters.number" :placeholder="documentKind === 'invoice' ? '00001-00000015' : 'Correlativo'" /></label>
-          <label>Estado<Select v-model="filters.status" :options="statuses" option-label="label" option-value="value" placeholder="Todos" show-clear /></label>
-          <label>Tipo de comprobante<Select v-model="filters.invoice_type" :options="documentKind === 'invoice' ? invoiceTypes : documentKind === 'credit' ? creditNoteTypes : [...invoiceTypes, ...creditNoteTypes]" option-label="label" option-value="value" placeholder="Todos" show-clear /></label>
-          <label v-if="documentKind === 'invoice'">Punto de venta<Select v-model="filters.point_of_sale" :options="pointsOfSale" option-label="number" option-value="id" placeholder="Todos" show-clear :disabled="loadingPoints || !!pointsError" /></label>
-          <label>Desde<input v-model="filters.issue_date_from" type="date" /></label>
-          <label>Hasta<input v-model="filters.issue_date_to" type="date" /></label>
-          <div class="invoices-actions"><Button type="submit" label="Buscar"><Search :size="16" aria-hidden="true" /> Buscar</Button><Button type="button" label="Limpiar" severity="secondary" outlined @click="clearFilters" /></div>
-        </form>
+        <div class="invoices-searchbar">
+          <form class="invoices-search-form" role="search" @submit.prevent="applyQuickSearch">
+            <label class="invoices-search-field">
+              <span class="invoices-sr-only">Buscar por receptor o número de comprobante</span>
+              <Search class="invoices-search-icon" :size="16" aria-hidden="true" />
+              <InputText
+                v-model="quickInput"
+                class="invoices-search-input"
+                type="search"
+                placeholder="Buscar por receptor o número"
+                aria-label="Buscar por receptor o número de comprobante"
+                @keydown.esc.prevent="clearQuickInput"
+              />
+              <button v-if="quickInput" type="button" class="invoices-search-clear" aria-label="Limpiar búsqueda" title="Limpiar búsqueda" @click="clearQuickInput">
+                <Eraser :size="15" aria-hidden="true" />
+              </button>
+            </label>
+            <Button type="submit" class="invoices-icon-btn invoices-icon-btn-primary" aria-label="Buscar" v-tooltip.bottom="'Buscar'" :loading="loadingInvoices" :disabled="loadingInvoices">
+              <Search :size="17" aria-hidden="true" />
+            </Button>
+            <Button type="button" class="invoices-icon-btn" severity="secondary" outlined aria-label="Filtros avanzados" v-tooltip.bottom="'Filtros avanzados'" @click="openFilters">
+              <SlidersHorizontal :size="17" aria-hidden="true" />
+            </Button>
+            <Button type="button" class="invoices-icon-btn invoices-icon-btn-danger-hover" severity="secondary" outlined aria-label="Limpiar filtros" v-tooltip.bottom="'Limpiar filtros'" @click="clearAllFilters">
+              <Eraser :size="17" aria-hidden="true" />
+            </Button>
+          </form>
+
+          <div class="invoices-status-row">
+            <label class="invoices-status-label" for="invoice-status-filter">Estado</label>
+            <Select
+              input-id="invoice-status-filter"
+              v-model="applied.status"
+              class="invoices-status-select"
+              :options="statuses"
+              option-label="label"
+              option-value="value"
+              placeholder="Todos los estados"
+              show-clear
+              aria-label="Filtrar por estado"
+              panel-class="invoices-select-panel"
+              @update:modelValue="onStatusChange"
+            />
+          </div>
+        </div>
+
+        <div v-if="filterChips.length" class="invoices-chips" aria-label="Filtros aplicados">
+          <button v-for="chip in filterChips" :key="chip.key" type="button" class="invoices-chip" :aria-label="`Quitar filtro ${chip.label}`" :title="`Quitar filtro ${chip.label}`" @click="removeChip(chip.key)">
+            <span class="invoices-chip-label">{{ chip.label }}</span>
+            <X :size="14" aria-hidden="true" />
+          </button>
+        </div>
+
         <p v-if="pointsError" class="invoices-error" role="alert">{{ pointsError }} <button type="button" class="invoices-retry" @click="loadPoints">Reintentar</button></p>
-        <p class="invoices-state">Ordenados por fecha de creación, del más reciente al más antiguo. Los filtros de fecha usan la fecha de emisión.</p>
+        <p class="invoices-state invoices-state-hint">Ordenados por fecha de creación, del más reciente al más antiguo. Los filtros de fecha usan la fecha de emisión.</p>
         <p v-if="loadingInvoices" class="invoices-state" role="status">Cargando comprobantes...</p>
         <p v-else-if="listError" class="invoices-error" role="alert">{{ listError }}</p>
-        <p v-else-if="filtersChanged" class="invoices-state">Seleccioná Buscar para aplicar los filtros.</p>
-        <DataTable v-else :value="invoices" data-key="key" paginator :rows="10" :rows-per-page-options="[10, 25, 50]" scrollable>
-          <template #empty>No se encontraron comprobantes.</template>
-          <Column header="Tipo"><template #body="{ data }"><Tag severity="secondary" :value="data.kind === 'invoice' ? data.record.invoice_type_display : creditTypeLabels[data.record.credit_note_type]" /></template></Column>
-          <Column header="Número"><template #body="{ data }">{{ data.kind === 'invoice' ? (data.record.formatted_number ?? 'Sin número') : (data.record.number === null ? 'Sin número' : `${pointNumber(data.record.point_of_sale)} · ${data.record.number}`) }}</template></Column>
-          <Column header="Fecha de emisión"><template #body="{ data }">{{ formatDate(data.record.issue_date) }}</template></Column>
-          <Column header="Receptor"><template #body="{ data }">{{ data.record.receiver_name ?? '—' }}</template></Column>
-          <Column header="Estado"><template #body="{ data }"><Tag :severity="statusSeverity[data.record.status]" :value="statusLabels[data.record.status]" /></template></Column>
-          <Column header="Total"><template #body="{ data }">{{ data.record.total }}</template></Column>
-          <Column header="Detalle"><template #body="{ data }"><Button type="button" size="small" severity="secondary" outlined @click="openInvoice(data)"><Eye :size="16" aria-hidden="true" /> Ver</Button></template></Column>
-        </DataTable>
+        <div v-else class="invoices-table-wrap">
+          <DataTable :value="invoices" data-key="key" paginator :rows="rows" :first="first" :rows-per-page-options="[10, 25, 50]" scrollable scroll-height="flex" @page="onPage">
+            <template #empty>No se encontraron comprobantes.</template>
+            <Column header="Tipo"><template #body="{ data }"><Tag severity="secondary" :value="data.kind === 'invoice' ? data.record.invoice_type_display : creditTypeLabels[data.record.credit_note_type]" /></template></Column>
+            <Column header="Número"><template #body="{ data }">{{ data.kind === 'invoice' ? (data.record.formatted_number ?? 'Sin número') : (data.record.number === null ? 'Sin número' : `${pointNumber(data.record.point_of_sale)} - ${data.record.number}`) }}</template></Column>
+            <Column header="Fecha de emisión"><template #body="{ data }">{{ formatDate(data.record.issue_date) }}</template></Column>
+            <Column header="Receptor"><template #body="{ data }">{{ data.record.receiver_name ?? '—' }}</template></Column>
+            <Column header="Estado"><template #body="{ data }"><Tag :severity="statusSeverity[data.record.status]" :value="statusLabels[data.record.status]" /></template></Column>
+            <Column header="Total"><template #body="{ data }">{{ data.record.total }}</template></Column>
+            <Column header="Detalle"><template #body="{ data }"><Button type="button" class="invoices-view-btn" size="small" severity="secondary" outlined aria-label="Ver detalle" v-tooltip.top="'Ver detalle'" @click="openInvoice(data)"><template #icon><Eye :size="16" aria-hidden="true" /></template></Button></template></Column>
+          </DataTable>
+        </div>
       </template>
     </section>
+
+    <Dialog v-model:visible="filtersVisible" modal :draggable="false" :style="{ width: 'min(860px, 96vw)' }" @hide="onFiltersHide">
+      <template #header>
+        <div class="invoices-modal-header">
+          <span class="invoices-modal-header-icon" aria-hidden="true"><SlidersHorizontal :size="18" /></span>
+          <div>
+            <p class="invoices-modal-title">Filtros avanzados</p>
+            <p class="invoices-modal-subtitle">Acotá la búsqueda de comprobantes.</p>
+          </div>
+        </div>
+      </template>
+      <form class="invoices-modal-form" @submit.prevent="applyModalFilters">
+        <div class="invoices-modal-grid">
+          <label class="invoices-modal-field">
+            <span>Tipo de documento</span>
+            <Select v-model="draft.documentKind" :options="documentKinds" option-label="label" option-value="value" @change="onDraftDocumentKindChange" />
+          </label>
+          <label class="invoices-modal-field">
+            <span>Receptor</span>
+            <InputText v-model="draft.receiver" placeholder="Nombre o documento" />
+          </label>
+          <label class="invoices-modal-field">
+            <span>Número</span>
+            <InputText v-model="draft.number" :placeholder="draft.documentKind === 'invoice' ? '00001-00000015' : 'Correlativo'" />
+          </label>
+          <label class="invoices-modal-field">
+            <span>Tipo de comprobante</span>
+            <Select v-model="draft.invoice_type" :options="draftTypeOptions" option-label="label" option-value="value" placeholder="Todos" show-clear />
+          </label>
+          <label v-if="draft.documentKind === 'invoice'" class="invoices-modal-field">
+            <span>Punto de venta</span>
+            <Select v-model="draft.point_of_sale" :options="pointsOfSale" option-label="number" option-value="id" placeholder="Todos" show-clear :disabled="loadingPoints || !!pointsError" />
+          </label>
+        </div>
+
+        <div class="invoices-period">
+          <p class="invoices-period-title">Período de emisión</p>
+          <div class="invoices-period-grid">
+            <label class="invoices-modal-field">
+              <span>Desde</span>
+              <input v-model="draft.issue_date_from" class="invoices-date-input" type="date" :max="draft.issue_date_to || undefined" aria-label="Fecha de emisión desde" />
+            </label>
+            <label class="invoices-modal-field">
+              <span>Hasta</span>
+              <input v-model="draft.issue_date_to" class="invoices-date-input" type="date" :min="draft.issue_date_from || undefined" aria-label="Fecha de emisión hasta" />
+            </label>
+          </div>
+        </div>
+
+        <p v-if="draftError" class="invoices-error" role="alert">{{ draftError }}</p>
+
+        <div class="invoices-modal-actions">
+          <Button type="button" class="invoices-icon-btn invoices-icon-btn-danger-hover" severity="secondary" outlined aria-label="Limpiar filtros" v-tooltip.top="'Limpiar filtros'" @click="clearDraftFilters">
+            <Eraser :size="17" aria-hidden="true" />
+          </Button>
+          <div class="invoices-modal-actions-end">
+            <Button type="button" class="invoices-icon-btn invoices-icon-btn-danger-hover" severity="secondary" outlined aria-label="Cancelar" v-tooltip.top="'Cancelar'" @click="cancelFilters">
+              <X :size="17" aria-hidden="true" />
+            </Button>
+            <Button type="submit" class="invoices-icon-btn invoices-icon-btn-apply" aria-label="Aplicar filtros" v-tooltip.top="'Aplicar filtros'">
+              <Check :size="17" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+      </form>
+    </Dialog>
 
     <Dialog v-model:visible="detailVisible" modal :header="detailKind === 'invoice' ? 'Detalle de factura' : 'Detalle de nota de crédito'" :style="{ width: 'min(900px, 95vw)' }" @hide="closeDetail">
       <p v-if="loadingDetail" class="invoices-state" role="status">Cargando detalle...</p>
@@ -97,7 +206,7 @@
         </DataTable>
         <h3>Importes</h3>
         <dl class="invoice-detail-grid">
-          <div><dt>Neto gravado</dt><dd>{{ invoice.net_taxed }}</dd></div><div><dt>Neto no gravado</dt><dd>{{ invoice.net_untaxed }}</dd></div>
+          <div><dt>Neto gravado</dt><dd>{{ invoice.net_taxed }}</dd></div><div><dt>{{ invoice.invoice_type === 11 ? 'Subtotal sin IVA discriminado' : 'Neto no gravado' }}</dt><dd>{{ invoice.net_untaxed }}</dd></div>
           <div><dt>Exento</dt><dd>{{ invoice.net_exempt }}</dd></div><div><dt>IVA</dt><dd>{{ invoice.vat_amount }}</dd></div><div><dt>Total</dt><dd>{{ invoice.total }}</dd></div>
         </dl>
       </div>
@@ -133,7 +242,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import BackLink from '../../components/BackLink.vue'
-import { Download, Eye, FileText, Search } from '@lucide/vue'
+import { Check, Download, Eraser, Eye, FileText, Search, SlidersHorizontal, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
@@ -153,15 +262,30 @@ const statusLabels = Object.fromEntries(statuses.map(option => [option.value, op
 const statusSeverity = { draft: 'secondary', issued: 'success', cancelled: 'danger' }
 const creditTypeLabels = Object.fromEntries(creditNoteTypes.map(option => [option.value, option.label]))
 const documentKinds = [{ label: 'Todos', value: 'all' }, { label: 'Facturas', value: 'invoice' }, { label: 'Notas de crédito', value: 'credit' }]
-const documentKind = ref('all')
-const detailKind = ref('invoice')
 const documentLabels = { 80: 'CUIT', 86: 'CUIL', 87: 'CDI', 96: 'DNI' }
 const vatConditions = Object.fromEntries(vatConditionOptions.map(option => [option.value, option.label]))
 const vatRates = Object.fromEntries(vatRateOptions.map(option => [option.value, option.label]))
 const treatments = Object.fromEntries(taxTreatments.map(option => [option.value, option.label]))
-const emptyFilters = () => ({ receiver: '', number: '', status: null, invoice_type: null, point_of_sale: null, issue_date_from: '', issue_date_to: '' })
-const filters = reactive(emptyFilters())
+
+const emptyFilters = () => ({
+  documentKind: 'all',
+  q: '',
+  receiver: '',
+  number: '',
+  status: null,
+  invoice_type: null,
+  point_of_sale: null,
+  issue_date_from: '',
+  issue_date_to: ''
+})
+
 const router = useRouter()
+const applied = reactive(emptyFilters())
+const draft = reactive(emptyFilters())
+const quickInput = ref('')
+const filtersVisible = ref(false)
+const draftError = ref('')
+
 const invoices = ref([])
 const pointsOfSale = ref([])
 const invoice = ref(null)
@@ -179,43 +303,196 @@ const representationMissing = ref(false)
 const representationError = ref('')
 const downloadingPdf = ref(false)
 const pendingGenerations = reactive(new Map())
+const rows = ref(10)
+const first = ref(0)
 const generationKey = computed(() => invoice.value && activeCompany.value ? `${activeCompany.value.id}:${detailKind.value}:${invoice.value.id}` : '')
 const generationState = computed(() => pendingGenerations.get(generationKey.value))
-const filtersChanged = ref(false)
 let listRequest = 0
 let pointsRequest = 0
 let detailRequest = 0
 
-watch(filters, () => {
-  listRequest++
-  invoices.value = []
-  listError.value = ''
-  loadingInvoices.value = false
-  filtersChanged.value = true
-}, { deep: true, flush: 'sync' })
+const detailKind = ref('invoice')
 
-watch(documentKind, () => {
-  Object.assign(filters, emptyFilters())
-  detailVisible.value = false
-  closeDetail()
+const draftTypeOptions = computed(() => {
+  if (draft.documentKind === 'invoice') return invoiceTypes
+  if (draft.documentKind === 'credit') return creditNoteTypes
+  return [...invoiceTypes, ...creditNoteTypes]
+})
+
+function normalizeFilters(source) {
+  return {
+    documentKind: source.documentKind || 'all',
+    q: String(source.q ?? '').trim(),
+    receiver: String(source.receiver ?? '').trim(),
+    number: String(source.number ?? '').trim(),
+    status: source.status ?? null,
+    invoice_type: source.invoice_type ?? null,
+    point_of_sale: source.point_of_sale ?? null,
+    issue_date_from: source.issue_date_from || '',
+    issue_date_to: source.issue_date_to || ''
+  }
+}
+
+function filtersEqual(a, b) {
+  const aa = normalizeFilters(a)
+  const bb = normalizeFilters(b)
+  return aa.documentKind === bb.documentKind && aa.q === bb.q && aa.receiver === bb.receiver && aa.number === bb.number && aa.status === bb.status && aa.invoice_type === bb.invoice_type && aa.point_of_sale === bb.point_of_sale && aa.issue_date_from === bb.issue_date_from && aa.issue_date_to === bb.issue_date_to
+}
+
+function hasAnySearchFilter(source) {
+  const f = normalizeFilters(source)
+  return f.documentKind !== 'all' || !!f.q || !!f.receiver || !!f.number || f.invoice_type !== null || f.point_of_sale !== null || !!f.issue_date_from || !!f.issue_date_to
+}
+
+const hasAppliedFilters = computed(() => hasAnySearchFilter(applied) || applied.status !== null)
+
+const filterChips = computed(() => {
+  const f = normalizeFilters(applied)
+  const chips = []
+  if (f.documentKind !== 'all') chips.push({ key: 'documentKind', label: `Tipo: ${documentKinds.find(o => o.value === f.documentKind)?.label ?? f.documentKind}` })
+  if (f.q) chips.push({ key: 'q', label: `Búsqueda: ${f.q}` })
+  if (f.receiver) chips.push({ key: 'receiver', label: `Receptor: ${f.receiver}` })
+  if (f.number) chips.push({ key: 'number', label: `Número: ${f.number}` })
+  if (f.invoice_type !== null) {
+    const allTypes = [...invoiceTypes, ...creditNoteTypes]
+    chips.push({ key: 'invoice_type', label: `Comprobante: ${allTypes.find(o => o.value === f.invoice_type)?.label ?? f.invoice_type}` })
+  }
+  if (f.point_of_sale !== null) {
+    const point = pointsOfSale.value.find(p => p.id === f.point_of_sale)
+    chips.push({ key: 'point_of_sale', label: `Punto de venta: ${point?.number ?? f.point_of_sale}` })
+  }
+  if (f.issue_date_from && f.issue_date_to) chips.push({ key: 'period', label: `Período: ${formatDate(f.issue_date_from)} al ${formatDate(f.issue_date_to)}` })
+  else if (f.issue_date_from) chips.push({ key: 'issue_date_from', label: `Desde: ${formatDate(f.issue_date_from)}` })
+  else if (f.issue_date_to) chips.push({ key: 'issue_date_to', label: `Hasta: ${formatDate(f.issue_date_to)}` })
+  return chips
+})
+
+function resetListState() {
+  first.value = 0
+}
+
+function syncQuickInput() {
+  quickInput.value = applied.q
+}
+
+function applyFilters(next, { force = false } = {}) {
+  const normalized = normalizeFilters(next)
+  normalized.status = next.status ?? null
+  if (!force && filtersEqual(applied, normalized) && applied.status === normalized.status) {
+    syncQuickInput()
+    return false
+  }
+  Object.assign(applied, normalized)
+  syncQuickInput()
+  resetListState()
   loadInvoices()
-}, { flush: 'sync' })
+  return true
+}
 
-watch(activeCompany, () => {
-  Object.assign(filters, emptyFilters())
-  detailVisible.value = false
-  closeDetail()
+function applyQuickSearch() {
+  const next = { ...normalizeFilters(applied), q: quickInput.value.trim(), status: applied.status }
+  applyFilters(next)
+}
+
+function clearQuickInput() {
+  if (!quickInput.value) return
+  quickInput.value = ''
+}
+
+function onStatusChange() {
+  resetListState()
   loadInvoices()
-  loadPoints()
-}, { immediate: true, flush: 'sync' })
+}
 
-onBeforeUnmount(() => { listRequest++; pointsRequest++; detailRequest++ })
+function openFilters() {
+  Object.assign(draft, normalizeFilters(applied), { status: applied.status })
+  draftError.value = ''
+  filtersVisible.value = true
+}
 
-/**
- * Gestiona una respuesta de sesi?n inv?lida.
- * @version 1.0
- * @author Agustin
- */
+function closeFilters() {
+  filtersVisible.value = false
+}
+
+function onFiltersHide() {
+  draftError.value = ''
+}
+
+function cancelFilters() {
+  closeFilters()
+}
+
+function validateDraft() {
+  const f = normalizeFilters(draft)
+  const number = f.number
+  const numberPattern = f.documentKind === 'invoice' ? /^(\d{1,5}-)?\d{1,8}$/ : /^\d{1,8}$/
+  if (number && !numberPattern.test(number)) {
+    return f.documentKind === 'invoice' ? 'Ingresá un correlativo o punto de venta y correlativo separados por guion.' : 'Ingresá un correlativo de hasta 8 dígitos.'
+  }
+  if (f.issue_date_from && f.issue_date_to && f.issue_date_from > f.issue_date_to) {
+    return 'La fecha "Desde" no puede ser posterior a "Hasta".'
+  }
+  return ''
+}
+
+function applyModalFilters() {
+  draftError.value = validateDraft()
+  if (draftError.value) return
+  const next = normalizeFilters(draft)
+  if (next.documentKind !== 'invoice') next.point_of_sale = null
+  if (next.invoice_type !== null) {
+    const allowed = next.documentKind === 'invoice' ? invoiceTypes : next.documentKind === 'credit' ? creditNoteTypes : [...invoiceTypes, ...creditNoteTypes]
+    if (!allowed.some(o => o.value === next.invoice_type)) next.invoice_type = null
+  }
+  next.status = applied.status
+  applyFilters(next)
+  closeFilters()
+}
+
+function clearDraftFilters() {
+  Object.assign(draft, emptyFilters(), { status: applied.status })
+  draftError.value = ''
+}
+
+function onDraftDocumentKindChange() {
+  if (draft.documentKind !== 'invoice') draft.point_of_sale = null
+  if (draft.invoice_type !== null) {
+    const allowed = draft.documentKind === 'invoice' ? invoiceTypes : draft.documentKind === 'credit' ? creditNoteTypes : [...invoiceTypes, ...creditNoteTypes]
+    if (!allowed.some(o => o.value === draft.invoice_type)) draft.invoice_type = null
+  }
+}
+
+function clearAllFilters() {
+  if (!hasAppliedFilters.value && !quickInput.value.trim()) return
+  quickInput.value = ''
+  draftError.value = ''
+  applyFilters({ ...emptyFilters(), status: applied.status }, { force: true })
+}
+
+function removeChip(key) {
+  const next = { ...normalizeFilters(applied), status: applied.status }
+  if (key === 'period') { next.issue_date_from = ''; next.issue_date_to = '' }
+  else if (key === 'q') next.q = ''
+  else if (key === 'documentKind') { next.documentKind = 'all'; next.point_of_sale = null }
+  else if (key === 'receiver') next.receiver = ''
+  else if (key === 'number') next.number = ''
+  else if (key === 'invoice_type') next.invoice_type = null
+  else if (key === 'point_of_sale') next.point_of_sale = null
+  else if (key === 'issue_date_from') next.issue_date_from = ''
+  else if (key === 'issue_date_to') next.issue_date_to = ''
+  if (next.invoice_type !== null) {
+    const allowed = next.documentKind === 'invoice' ? invoiceTypes : next.documentKind === 'credit' ? creditNoteTypes : [...invoiceTypes, ...creditNoteTypes]
+    if (!allowed.some(o => o.value === next.invoice_type)) next.invoice_type = null
+  }
+  if (next.documentKind !== 'invoice') next.point_of_sale = null
+  applyFilters(next)
+}
+
+function onPage(event) {
+  first.value = event.first
+  rows.value = event.rows
+}
+
 function handleUnauthorized(error) {
   if (error.status !== 401 || error.code !== 'NEX-USR-010') return false
   clearSession()
@@ -223,8 +500,22 @@ function handleUnauthorized(error) {
   return true
 }
 
+watch(activeCompany, () => {
+  Object.assign(applied, emptyFilters())
+  quickInput.value = ''
+  draftError.value = ''
+  filtersVisible.value = false
+  detailVisible.value = false
+  closeDetail()
+  resetListState()
+  loadInvoices()
+  loadPoints()
+}, { immediate: true })
+
+onBeforeUnmount(() => { listRequest++; pointsRequest++; detailRequest++ })
+
 /**
- * Consulta y filtra los comprobantes de la compa??a activa.
+ * Consulta y filtra los comprobantes de la compañía activa.
  * @version 1.0
  * @author Agustin
  */
@@ -232,7 +523,6 @@ async function loadInvoices() {
   const request = ++listRequest
   invoices.value = []
   listError.value = ''
-  filtersChanged.value = false
   if (!activeCompany.value) { loadingInvoices.value = false; return }
   loadingInvoices.value = true
   try {
@@ -245,31 +535,37 @@ async function loadInvoices() {
       listError.value = failures.map(([result, label]) => `No se pudieron cargar ${label}. ${requestError(result.reason, 'Intentá nuevamente.')}`).join(' ')
       return
     }
-    const number = filters.number.trim()
-    const numberPattern = documentKind.value === 'invoice' ? /^(\d{1,5}-)?\d{1,8}$/ : /^\d{1,8}$/
+    const f = normalizeFilters(applied)
+    const number = f.number
+    const numberPattern = f.documentKind === 'invoice' ? /^(\d{1,5}-)?\d{1,8}$/ : /^\d{1,8}$/
     if (number && !numberPattern.test(number)) {
-      listError.value = documentKind.value === 'invoice' ? 'Ingresá un correlativo o punto de venta y correlativo separados por guion.' : 'Ingresá un correlativo de hasta 8 dígitos.'
+      listError.value = f.documentKind === 'invoice' ? 'Ingresá un correlativo o punto de venta y correlativo separados por guion.' : 'Ingresá un correlativo de hasta 8 dígitos.'
       return
     }
-    const receiver = filters.receiver.trim().toLocaleLowerCase()
+    const receiver = f.receiver.toLocaleLowerCase()
+    const q = f.q.toLocaleLowerCase()
     const rows = [
       ...invoiceResult.value.map(record => ({ kind: 'invoice', key: `invoice-${record.id}`, record })),
       ...creditResult.value.map(record => ({ kind: 'credit', key: `credit-${record.id}`, record }))
     ]
     invoices.value = rows.filter(({ kind, record }) => {
-      if (documentKind.value !== 'all' && kind !== documentKind.value) return false
-      if (filters.status && record.status !== filters.status) return false
-      if (filters.invoice_type && (kind === 'invoice' ? record.invoice_type : record.credit_note_type) !== filters.invoice_type) return false
-      if (filters.issue_date_from && (!record.issue_date || record.issue_date < filters.issue_date_from)) return false
-      if (filters.issue_date_to && (!record.issue_date || record.issue_date > filters.issue_date_to)) return false
+      if (f.documentKind !== 'all' && kind !== f.documentKind) return false
+      if (f.status && record.status !== f.status) return false
+      if (f.invoice_type && (kind === 'invoice' ? record.invoice_type : record.credit_note_type) !== f.invoice_type) return false
+      if (f.issue_date_from && (!record.issue_date || record.issue_date < f.issue_date_from)) return false
+      if (f.issue_date_to && (!record.issue_date || record.issue_date > f.issue_date_to)) return false
       if (receiver && !(record.receiver_name ?? '').toLocaleLowerCase().includes(receiver) && !(record.receiver_document_number ?? '').toLocaleLowerCase().includes(receiver)) return false
+      if (q) {
+        const hay = `${record.receiver_name ?? ''} ${record.receiver_document_number ?? ''} ${record.formatted_number ?? ''} ${record.number ?? ''}`.toLocaleLowerCase()
+        if (!hay.includes(q)) return false
+      }
       if (number) {
         const parts = number.split('-')
         if (record.number === null || record.number !== Number(parts.at(-1))) return false
         if (parts.length === 2 && kind === 'invoice' && Number(record.point_of_sale_number) !== Number(parts[0])) return false
       }
-      if (kind === 'invoice' && documentKind.value === 'invoice') {
-        if (filters.point_of_sale !== null && record.point_of_sale !== filters.point_of_sale) return false
+      if (kind === 'invoice' && f.documentKind === 'invoice') {
+        if (f.point_of_sale !== null && record.point_of_sale !== f.point_of_sale) return false
       }
       return true
     }).sort((a, b) => Date.parse(b.record.created_at) - Date.parse(a.record.created_at) || b.record.id - a.record.id || a.kind.localeCompare(b.kind))
@@ -283,7 +579,7 @@ async function loadInvoices() {
 }
 
 /**
- * Consulta los puntos de venta de la compa??a activa.
+ * Consulta los puntos de venta de la compañía activa.
  * @version 1.0
  * @author Agustin
  */
@@ -301,17 +597,6 @@ async function loadPoints() {
   } finally {
     if (request === pointsRequest) loadingPoints.value = false
   }
-}
-
-/**
- * Limpia los filtros y actualiza el historial.
- * @version 1.0
- * @author Agustin
- */
-function clearFilters() {
-  if (documentKind.value !== 'all') { documentKind.value = 'all'; return }
-  Object.assign(filters, emptyFilters())
-  loadInvoices()
 }
 
 /**

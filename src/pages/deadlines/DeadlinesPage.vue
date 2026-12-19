@@ -27,27 +27,25 @@
     </section>
 
     <section class="deadlines-card" aria-label="Calendario y tareas de vencimientos">
-      <p v-if="successMessage" class="deadlines-feedback deadlines-feedback-success" role="status">{{ successMessage }}</p>
       <p v-if="actionError" class="deadlines-feedback deadlines-feedback-error" role="alert">{{ actionError }}</p>
       <form class="deadlines-filters" @submit.prevent="applyFilters">
         <label class="deadlines-field" for="deadline-filter-company">
           <span><Building2 :size="14" aria-hidden="true" /> Cliente</span>
-          <Select input-id="deadline-filter-company" v-model="filters.company_id" :options="companyFilterOptions" option-label="label" option-value="value" placeholder="Todos los clientes" :disabled="isLoading" />
+          <Select input-id="deadline-filter-company" v-model="filters.company_id" :options="companyFilterOptions" option-label="label" option-value="value" placeholder="Todos los clientes" :disabled="isLoading" panel-class="deadlines-select-panel" />
         </label>
         <label class="deadlines-field" for="deadline-filter-status">
           <span><CircleDot :size="14" aria-hidden="true" /> Estado</span>
-          <Select input-id="deadline-filter-status" v-model="filters.status" :options="statusFilterOptions" option-label="label" option-value="value" :disabled="isLoading" />
+          <Select input-id="deadline-filter-status" v-model="filters.status" :options="statusFilterOptions" option-label="label" option-value="value" :disabled="isLoading" panel-class="deadlines-select-panel" />
         </label>
         <div class="deadlines-filter-actions">
           <Button type="submit" size="small" severity="secondary" outlined :disabled="isLoading"><Search :size="15" aria-hidden="true" /> Aplicar</Button>
           <Button type="button" size="small" severity="secondary" text :disabled="isLoading || !hasFilters" @click="clearFilters">Limpiar</Button>
           <Button
             type="button"
-            class="deadlines-date-filter-toggle"
+            class="deadlines-date-filter-toggle deadlines-icon-btn-muted"
             :class="{ 'has-date-filter': hasDateFilters }"
             severity="secondary"
-            text
-            rounded
+            outlined
             :aria-label="showDateFilters ? 'Ocultar filtros de fechas' : 'Mostrar filtros de fechas'"
             :title="showDateFilters ? 'Ocultar filtros de fechas' : 'Mostrar filtros de fechas'"
             :aria-expanded="showDateFilters"
@@ -211,8 +209,8 @@
         </div>
 
         <div class="deadlines-dialog-actions">
-          <Button type="button" label="Cancelar" severity="secondary" outlined :disabled="isSaving" @click="formVisible = false" />
-          <Button v-if="canEditForm" type="submit" :label="isSaving ? 'Guardando...' : 'Guardar'" :loading="isSaving" :disabled="isSaving || !activeCompanies.length" />
+          <Button type="button" label="Cancelar" class="deadlines-cancel-btn" severity="secondary" outlined :disabled="isSaving" @click="formVisible = false" />
+          <Button v-if="canEditForm" type="submit" class="deadlines-save-btn" :label="isSaving ? 'Guardando...' : 'Guardar'" :loading="isSaving" :disabled="isSaving || !activeCompanies.length" />
         </div>
       </form>
     </Dialog>
@@ -221,7 +219,7 @@
       <p>¿Querés eliminar <strong>{{ deadlineToDelete?.name }}</strong>? Esta acción no se puede deshacer.</p>
       <p v-if="deleteError" class="deadlines-feedback deadlines-feedback-error" role="alert">{{ deleteError }}</p>
       <div class="deadlines-dialog-actions">
-        <Button type="button" label="Cancelar" severity="secondary" outlined :disabled="isSaving" @click="deleteVisible = false" />
+        <Button type="button" label="Cancelar" class="deadlines-cancel-btn" severity="secondary" outlined :disabled="isSaving" @click="deleteVisible = false" />
         <Button type="button" label="Eliminar" severity="danger" :loading="isSaving" :disabled="isSaving" @click="confirmDelete" />
       </div>
     </Dialog>
@@ -243,6 +241,7 @@ import BackLink from '../../components/BackLink.vue'
 import { getCompanies } from '../../services/company.service'
 import { createDeadline, deleteDeadline, getDeadline, getDeadlines, patchDeadline, updateDeadline } from '../../services/deadline.service'
 import { clearSession } from '../../services/session.service'
+import { showSaved } from '../../stores/saveConfirmation.store'
 import '../../assets/css/DeadlinesPage.css'
 
 const router = useRouter()
@@ -253,7 +252,6 @@ const isLoading = ref(false)
 const loadError = ref('')
 const companiesError = ref('')
 const actionError = ref('')
-const successMessage = ref('')
 const formError = ref('')
 const deleteError = ref('')
 const formVisible = ref(false)
@@ -472,7 +470,6 @@ function openCreate() {
   resetForm()
   form.due_date = selectedDate.value
   actionError.value = ''
-  successMessage.value = ''
   editingDeadline.value = null
   formVisible.value = true
 }
@@ -480,7 +477,6 @@ function openCreate() {
 async function openEdit(deadline) {
   resetForm()
   actionError.value = ''
-  successMessage.value = ''
   editingLoading.value = true
   editingDeadline.value = deadline
   formVisible.value = true
@@ -528,14 +524,13 @@ async function saveDeadline() {
   formError.value = ''
   fieldErrors.value = {}
   actionError.value = ''
-  successMessage.value = ''
   try {
     if (editingDeadline.value) {
       await updateDeadline(editingDeadline.value.id, data)
-      successMessage.value = 'Vencimiento actualizado correctamente.'
+      showSaved('Vencimiento actualizado correctamente.')
     } else {
       await createDeadline(data)
-      successMessage.value = 'Vencimiento creado correctamente.'
+      showSaved('Vencimiento creado correctamente.')
     }
     formVisible.value = false
     await loadDeadlines()
@@ -586,10 +581,9 @@ async function toggleStatus(deadline) {
   if (isSaving.value || !canWrite(deadline)) return
   isSaving.value = true
   actionError.value = ''
-  successMessage.value = ''
   try {
     await patchDeadline(deadline.id, { status: deadline.status === 'pending' ? 'completed' : 'pending' })
-    successMessage.value = deadline.status === 'pending' ? 'Tarea completada.' : 'Tarea reabierta.'
+    showSaved(deadline.status === 'pending' ? 'Tarea completada.' : 'Tarea reabierta.')
     await loadDeadlines()
   } catch (error) {
     if (!handleUnauthorized(error)) actionError.value = requestError(error, 'No se pudo actualizar el estado de la tarea.')
@@ -610,11 +604,10 @@ async function confirmDelete() {
   isSaving.value = true
   deleteError.value = ''
   actionError.value = ''
-  successMessage.value = ''
   try {
     await deleteDeadline(deadlineToDelete.value.id)
     deleteVisible.value = false
-    successMessage.value = 'Vencimiento eliminado correctamente.'
+    showSaved('Vencimiento eliminado correctamente.')
     deadlineToDelete.value = null
     await loadDeadlines()
   } catch (error) {

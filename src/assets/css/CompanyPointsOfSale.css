@@ -1,0 +1,201 @@
+/* Sección Puntos de venta de la edición de compañías.
+   Reutiliza las clases de card, sección y botones de ícono definidas en CompanyFormPage.css */
+
+.company-pos {
+  scroll-margin-top: 4.5rem;
+}
+
+.company-pos .company-form-section-head {
+  flex-wrap: wrap;
+}
+
+.company-pos .company-pos-create {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-left: auto;
+}
+
+.company-pos-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+
+/* Estados */
+.company-pos-state {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--color-text-secondary);
+}
+
+.company-pos-message {
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  border-left: 3px solid var(--color-danger);
+  border-radius: 8px;
+  background: var(--color-danger-background);
+  color: var(--color-text-primary);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.company-pos-retry {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.company-pos-retry:focus-visible {
+  outline: 2px solid var(--color-highlight);
+  outline-offset: 2px;
+}
+
+/* Estado vacío compacto y neutro (no es un error) */
+.company-pos-empty-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.company-pos-empty-hint {
+  margin: 0.2rem 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+
+.company-pos-empty-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.company-pos .company-pos-small-button {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+/* Tarjetas: varias por fila, con la cantidad de columnas según el ancho disponible */
+.company-pos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-pos-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+}
+
+/* Los inactivos se ven atenuados; el estado también se indica con ícono y texto, no solo con color */
+.company-pos-card-inactive {
+  background: var(--color-background);
+}
+
+.company-pos-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.company-pos-label {
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.company-pos-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* Texto oscuro sobre fondo suave para mantener el contraste */
+.company-pos-status-active {
+  border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
+  background: var(--color-success-background);
+  color: color-mix(in srgb, var(--color-success) 55%, var(--color-text-primary));
+}
+
+.company-pos-status-inactive {
+  border-color: var(--color-border);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+}
+
+.company-pos-number {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.company-pos-card-inactive .company-pos-number {
+  color: var(--color-text-secondary);
+}
+
+.company-pos-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.company-pos-date {
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}
+
+/* Activar y desactivar: fondo suave con ícono oscurecido para mantener el contraste */
+.company-pos .company-pos-toggle {
+  --pos-tone: var(--color-text-secondary);
+  --pos-ink: var(--color-text-secondary);
+
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--pos-tone) 12%, var(--color-surface-raised));
+  color: var(--pos-ink);
+}
+
+.company-pos .company-pos-toggle:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--pos-tone) 22%, var(--color-surface-raised));
+}
+
+.company-pos .company-pos-toggle-deactivate {
+  --pos-tone: var(--color-accent);
+  --pos-ink: color-mix(in srgb, var(--color-accent) 50%, var(--color-text-primary));
+}
+
+.company-pos .company-pos-toggle-activate {
+  --pos-tone: var(--color-success);
+  --pos-ink: color-mix(in srgb, var(--color-success) 60%, var(--color-text-primary));
+}

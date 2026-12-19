@@ -1,22 +1,784 @@
-.invoice-form-page { max-width: 1200px; margin: 0 auto; }
-.invoice-form-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
-.invoice-form-header > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; color: var(--color-accent); background: var(--color-accent-background); flex-shrink: 0; }
-.invoice-form-header h1 { margin: 0; font-size: 1.6rem; }
-.invoice-form-header p { margin: .35rem 0 0; color: var(--color-text-secondary); }
-.invoice-form-card { padding: 1.5rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; box-shadow: var(--shadow-card); }
-.invoice-form-card h2 { margin: 1.5rem 0 1rem; font-size: 1.1rem; }
-.invoice-form-toolbar, .invoice-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
-.invoice-form-toolbar label, .invoice-form-field label { font-size: .875rem; font-weight: 600; }
-.invoice-form-toolbar .p-select { min-width: min(100%, 300px); }
-.invoice-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1rem; }
-.invoice-form-field { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
-.invoice-form-actions { margin-top: 1rem; }
-.invoice-form-actions a, .invoice-form-warning a { color: var(--color-text-primary); }
-.invoice-form-state, .invoice-form-notice { color: var(--color-text-secondary); }
-.invoice-form-error { color: var(--color-danger); }
-.invoice-form-warning { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; padding: .75rem; background: var(--color-danger-background); border-radius: 8px; }
-.invoice-form-items { margin-top: 1.5rem; }
-.invoice-form-add { margin-top: 1rem; }
-.invoice-item-form { margin-top: 1rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: 8px; }
-.invoice-item-form h3 { margin: 0 0 1rem; font-size: 1rem; }
-@media (max-width: 600px) { .invoice-form-card { padding: 1rem; } .invoice-form-header h1 { font-size: 1.35rem; } }
+.invoice-page {
+  /* Espacio que ocupa lo que rodea a la pantalla (relleno del contenido y pie de página); define la altura disponible en escritorio.
+     Si aparece una barra de desplazamiento en toda la página, hay que subir este valor */
+  --invoice-chrome: 6.75rem;
+
+  /* El diseño responde al ancho real del contenido, no al de la ventana */
+  container: invoice-form / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Con el menú lateral como panel deslizable se suma la barra superior móvil */
+@media (max-width: 880px), (hover: none) {
+  .invoice-page {
+    --invoice-chrome: 9.25rem;
+  }
+}
+
+.invoice-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.invoice-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Encabezado */
+.invoice-header {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+.invoice-header-main {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.invoice-header-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  background: var(--color-accent);
+  color: var(--color-surface-raised);
+}
+
+.invoice-header-text {
+  min-width: 0;
+}
+
+.invoice-header-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+}
+
+.invoice-header-title h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  color: var(--color-text-primary);
+}
+
+.invoice-header-text p {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Estado: texto oscuro sobre fondo suave para mantener el contraste */
+.invoice-status-tag.p-tag {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid transparent;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.invoice-status-tag.p-tag-secondary {
+  border-color: var(--color-border);
+  background: var(--color-background);
+  color: var(--color-text-secondary);
+}
+
+.invoice-status-tag.p-tag-success {
+  border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
+  background: var(--color-success-background);
+  color: color-mix(in srgb, var(--color-success) 55%, var(--color-text-primary));
+}
+
+.invoice-status-tag.p-tag-danger {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  background: var(--color-danger-background);
+  color: color-mix(in srgb, var(--color-accent) 50%, var(--color-text-primary));
+}
+
+.invoice-pending {
+  padding: 0.12rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
+  border-radius: 999px;
+  background: var(--color-accent-background);
+  color: var(--color-text-primary);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.invoice-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.invoice-drafts {
+  width: 18rem;
+  max-width: 100%;
+}
+
+.invoice-drafts .p-select {
+  width: 100%;
+  min-height: 2.5rem;
+}
+
+/* Botones de solo ícono (sirven para botones y enlaces) */
+.invoice-icon-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.invoice-icon-button-compact {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.invoice-icon-button:hover:not(:disabled) {
+  border-color: var(--color-text-secondary);
+  background: var(--color-background);
+}
+
+.invoice-icon-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.invoice-icon-button-primary {
+  border-color: transparent;
+  background: var(--color-text-primary);
+  color: var(--color-text-on-dark);
+}
+
+.invoice-icon-button-primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--color-text-primary-hover);
+}
+
+.invoice-icon-button:focus-visible,
+.invoice-link:focus-visible,
+.invoice-alert a:focus-visible {
+  outline: 2px solid var(--color-highlight);
+  outline-offset: 2px;
+}
+
+.invoice-icon-button.is-busy:disabled {
+  cursor: progress;
+}
+
+/* Mientras se guarda, el ícono se reemplaza por un indicador de carga */
+.invoice-icon-button.is-busy svg {
+  opacity: 0;
+}
+
+.invoice-icon-button.is-busy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 1rem;
+  height: 1rem;
+  margin: auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: invoice-spin 0.7s linear infinite;
+}
+
+@keyframes invoice-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Mensajes: franja fija debajo del encabezado, para que el desplazamiento no los oculte */
+.invoice-alerts {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 0.5rem;
+  max-height: 9rem;
+  overflow-y: auto;
+}
+
+.invoice-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--color-danger);
+  border-radius: 8px;
+  background: var(--color-danger-background);
+  color: var(--color-text-primary);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.invoice-alert p {
+  margin: 0;
+}
+
+.invoice-alert svg {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  color: color-mix(in srgb, var(--color-accent) 70%, var(--color-text-primary));
+}
+
+.invoice-alert a,
+.invoice-link {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.invoice-alert-info {
+  border-left-color: var(--color-text-secondary);
+  background: var(--color-background);
+}
+
+/* Cuerpo: formulario y resumen */
+.invoice-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.invoice-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+}
+
+.invoice-state-block {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.invoice-state-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--color-background);
+  color: var(--color-text-secondary);
+}
+
+.invoice-state-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.invoice-state {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.88rem;
+}
+
+/* Formulario: estructura continua en una sola tarjeta, con secciones separadas por líneas finas */
+.invoice-form-area {
+  /* Los campos se distribuyen según el ancho del formulario */
+  container: invoice-fields / inline-size;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+}
+
+.invoice-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.2rem 1.4rem;
+}
+
+.invoice-section + .invoice-section,
+.invoice-form + .invoice-section {
+  border-top: 1px solid var(--color-border);
+}
+
+.invoice-section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.invoice-section-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  background: var(--color-accent-background);
+  color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text-primary));
+}
+
+.invoice-section-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 0.98rem;
+  font-weight: 650;
+}
+
+/* Grilla de 6 columnas: cada campo indica cuántas ocupa según el ancho (ver los @container al final) */
+.invoice-fields {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.invoice-field {
+  --span-mid: 3;
+  --span-wide: 2;
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  grid-column: span 6;
+  min-width: 0;
+}
+
+.invoice-field-invoice_type,
+.invoice-field-point_of_sale { --span-mid: 3; --span-wide: 2; }
+.invoice-field-concept { --span-mid: 6; --span-wide: 2; }
+.invoice-field-service_date_from,
+.invoice-field-service_date_to,
+.invoice-field-due_date { --span-mid: 2; --span-wide: 2; }
+.invoice-field-receiver_document_type { --span-mid: 2; --span-wide: 2; }
+.invoice-field-receiver_document_number { --span-mid: 4; --span-wide: 2; }
+.invoice-field-receiver_name { --span-mid: 6; --span-wide: 3; }
+.invoice-field-receiver_vat_condition { --span-mid: 6; --span-wide: 3; }
+.invoice-field-receiver_address { --span-mid: 6; --span-wide: 6; }
+
+.invoice-field label,
+.invoice-form-field label {
+  color: var(--color-text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.invoice-field .p-select,
+.invoice-field .p-inputtext {
+  width: 100%;
+  min-height: 2.6rem;
+}
+
+/* Error de campo: texto oscuro con franja de color, para mantener el contraste */
+.invoice-field-error,
+.invoice-form-error {
+  padding-left: 0.5rem;
+  border-left: 3px solid var(--color-danger);
+  color: var(--color-text-primary);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+/* Consulta fiscal por CUIT: línea compacta junto al número de documento */
+.invoice-lookup {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  gap: 0.45rem;
+  grid-column: span 6;
+  min-height: 2.6rem;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.invoice-lookup svg {
+  flex-shrink: 0;
+}
+
+.invoice-lookup-success {
+  color: color-mix(in srgb, var(--color-success) 55%, var(--color-text-primary));
+}
+
+.invoice-lookup-success svg {
+  color: var(--color-success);
+}
+
+.invoice-lookup-unavailable {
+  color: var(--color-text-primary);
+}
+
+.invoice-lookup-unavailable svg {
+  color: color-mix(in srgb, var(--color-accent) 70%, var(--color-text-primary));
+}
+
+.invoice-lookup-spinner {
+  flex-shrink: 0;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid var(--color-text-secondary);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: invoice-spin 0.7s linear infinite;
+}
+
+/* Comprobante que ya no es borrador */
+.invoice-readonly {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.invoice-readonly-item dt {
+  margin-bottom: 0.25rem;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.invoice-readonly-item dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* Ítems (su rediseño se hace en un issue aparte) */
+.invoice-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+}
+
+.invoice-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.invoice-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.invoice-item-actions {
+  margin-top: 1rem;
+}
+
+.invoice-form-add {
+  align-self: flex-start;
+}
+
+.invoice-item-form {
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-background);
+}
+
+.invoice-item-form h3 {
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+}
+
+/* Resumen */
+.invoice-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 1.2rem 1.3rem;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+}
+
+.invoice-summary-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.invoice-summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.invoice-summary-row dt {
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+
+.invoice-summary-row dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.invoice-summary dd.invoice-muted {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.invoice-summary-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.invoice-summary-sub h3 {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.invoice-chip {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.invoice-chip-prelim {
+  background: var(--color-background);
+  color: var(--color-text-secondary);
+}
+
+.invoice-chip-final {
+  border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
+  background: var(--color-success-background);
+  color: color-mix(in srgb, var(--color-success) 55%, var(--color-text-primary));
+}
+
+.invoice-taxes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invoice-taxes li {
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* El total tiene la mayor jerarquía del panel */
+.invoice-total {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.invoice-total dt {
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.invoice-total dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 1.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.invoice-total dd.invoice-total-pending {
+  color: var(--color-text-secondary);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.invoice-summary-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+/* Barra inferior de acciones */
+.invoice-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+}
+
+.invoice-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* Diálogo de confirmación */
+.invoice-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+/* Contenido del formulario de ancho medio: dos columnas */
+@container invoice-fields (min-width: 28rem) {
+  .invoice-field {
+    grid-column: span var(--span-mid);
+  }
+}
+
+/* Contenido del formulario ancho: las filas ocupan todo el ancho */
+@container invoice-fields (min-width: 40rem) {
+  .invoice-field {
+    grid-column: span var(--span-wide);
+  }
+
+  .invoice-lookup {
+    grid-column: span 2;
+  }
+}
+
+/* Escritorio: dos áreas (70 % y 30 %) dentro de la altura disponible. Solo el formulario se desplaza; el encabezado y la barra quedan fijos */
+@container invoice-form (min-width: 52rem) {
+  .invoice-shell {
+    height: calc(100vh - var(--invoice-chrome));
+    height: calc(100dvh - var(--invoice-chrome));
+    min-height: 30rem;
+  }
+
+  .invoice-body {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .invoice-columns {
+    flex: 1;
+    grid-template-columns: minmax(0, 7fr) minmax(16rem, 3fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .invoice-form-area {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .invoice-summary {
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+}
+
+/* Contenido angosto: el resumen va debajo del formulario y la barra queda pegada al borde inferior de la pantalla */
+@container invoice-form (max-width: 51.99rem) {
+  .invoice-header-tools {
+    flex: 1 1 100%;
+  }
+
+  .invoice-drafts {
+    flex: 1;
+    width: auto;
+  }
+
+  .invoice-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    box-shadow: 0 -4px 14px -8px color-mix(in srgb, var(--color-text-primary) 35%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invoice-icon-button {
+    transition: none;
+  }
+
+  .invoice-icon-button.is-busy::after,
+  .invoice-lookup-spinner {
+    animation: none;
+  }
+}

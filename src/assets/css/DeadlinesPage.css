@@ -307,21 +307,25 @@
   font-size: 0.8rem;
 }
 
-.deadlines-day-create {
+.deadlines-day-create.p-button,
+.deadlines-day-create.p-button.p-button-secondary,
+.deadlines-day-create.p-button.p-button-outlined {
   flex: 0 0 auto;
   width: 2.35rem;
   height: 2.35rem;
   padding: 0;
-  border-color: var(--color-border);
   border-radius: 0.6rem;
-  background: var(--color-surface);
   color: var(--color-accent);
+  border-color: var(--color-accent);
+  background: var(--color-surface-raised);
+  box-shadow: none;
 }
 
-.deadlines-day-create:hover:not(:disabled) {
+.deadlines-day-create.p-button:hover:not(:disabled),
+.deadlines-day-create.p-button:focus-visible:not(:disabled) {
+  color: #fff;
   border-color: var(--color-accent);
-  background: var(--color-accent-background);
-  color: var(--color-accent);
+  background: var(--color-accent);
 }
 
 .deadlines-day-create:focus-visible {
@@ -561,11 +565,28 @@
 
 .deadlines-filter-actions > .deadlines-date-filter-toggle {
   width: 2.3rem;
+  height: 2.3rem;
   padding: 0;
 }
 
 .deadlines-date-filter-toggle.has-date-filter {
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
+}
+
+.deadlines-icon-btn-muted.p-button,
+.deadlines-icon-btn-muted.p-button.p-button-secondary,
+.deadlines-icon-btn-muted.p-button.p-button-outlined {
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
+  background: var(--color-surface-raised);
+}
+.deadlines-icon-btn-muted.p-button:hover:not(:disabled),
+.deadlines-icon-btn-muted.p-button:focus-visible:not(:disabled),
+.deadlines-icon-btn-muted.p-button.p-button-secondary:hover:not(:disabled),
+.deadlines-icon-btn-muted.p-button.p-button-outlined:hover:not(:disabled) {
+  color: var(--color-text-secondary);
+  border-color: var(--color-text-secondary);
+  background: var(--color-background);
 }
 
 .deadlines-date-filters {
@@ -880,4 +901,36 @@
   }
 
   .deadlines-filter-actions > .p-button { flex: 0 0 auto; }
+}
+
+
+.deadlines-cancel-btn.p-button:hover:not(:disabled),
+.deadlines-cancel-btn.p-button:focus-visible:not(:disabled) {
+  color: var(--color-danger);
+}
+
+
+.deadlines-select-panel .p-select-option.p-select-option-selected,
+.deadlines-select-panel .p-select-option.p-select-option-selected.p-focus {
+  background: var(--color-accent-background);
+  color: var(--color-accent);
+}
+
+.deadlines-select-panel .p-select-option:not(.p-select-option-selected):not(.p-disabled).p-focus,
+.deadlines-select-panel .p-select-option:not(.p-select-option-selected):not(.p-disabled):hover {
+  background: #f7f1f2;
+  color: var(--color-text-primary);
+}
+
+
+.deadlines-save-btn.p-button {
+  color: var(--color-success);
+  border: 1px solid var(--color-success);
+  background: transparent;
+}
+.deadlines-save-btn.p-button:hover:not(:disabled),
+.deadlines-save-btn.p-button:focus-visible:not(:disabled) {
+  color: #fff;
+  border-color: var(--color-success);
+  background: var(--color-success);
 }

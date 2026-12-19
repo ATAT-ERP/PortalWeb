@@ -4,18 +4,18 @@
     <section class="credit-card">
       <p v-if="!activeCompany" class="credit-state">Seleccioná una compañía para continuar.</p>
       <p v-else-if="loading" class="credit-state" role="status">Cargando datos...</p>
-      <div v-else-if="loadError" class="credit-error" role="alert"><p>{{ loadError }}</p><RouterLink v-if="missingProfile" to="/billing/fiscal-profile">Configurar perfil fiscal</RouterLink><Button v-else label="Reintentar" severity="secondary" outlined @click="loadInitial" /></div>
+      <div v-else-if="loadError" class="credit-error" role="alert"><p>{{ loadError }}</p><RouterLink v-if="missingProfile" :to="`/companies/${activeCompany?.id}/edit#perfil-fiscal`">Configurar perfil fiscal</RouterLink><Button v-else label="Reintentar" severity="secondary" outlined @click="loadInitial" /></div>
       <template v-else>
-        <div class="credit-toolbar"><label for="credit-draft">Retomar borrador</label><Select input-id="credit-draft" :model-value="null" :options="drafts" option-label="label" option-value="value" placeholder="Seleccioná un borrador" :disabled="busy || uncertain" @update:model-value="resume" /><Button label="Nueva nota" severity="secondary" outlined :disabled="busy || uncertain" @click="startNew" /></div>
-        <p v-if="!activePoints.length" class="credit-state">No hay puntos de venta activos. <RouterLink to="/billing/points-of-sale">Administrar puntos de venta</RouterLink></p>
-        <p v-if="notice" class="credit-state" role="status">{{ notice }}</p><p v-if="errorMessage" class="credit-error" role="alert">{{ errorMessage }}</p>
+        <div class="credit-toolbar"><label for="credit-draft">Retomar borrador</label><Select input-id="credit-draft" :model-value="null" :options="drafts" option-label="label" option-value="value" placeholder="Seleccioná un borrador" :disabled="busy || uncertain" @update:model-value="resume" /><Button label="Nueva nota" class="credit-new-btn" severity="secondary" outlined :disabled="busy || uncertain" @click="startNew" /></div>
+        <p v-if="!activePoints.length" class="credit-state">No hay puntos de venta activos. <RouterLink :to="`/companies/${activeCompany?.id}/edit#puntos-de-venta`">Administrar puntos de venta</RouterLink></p>
+        <p v-if="errorMessage" class="credit-error" role="alert">{{ errorMessage }}</p>
         <div v-if="uncertain" class="credit-warning" role="alert">{{ uncertainMessage }} <Button v-if="note" label="Comprobar estado" severity="secondary" outlined :disabled="busy" @click="checkState" /> <RouterLink to="/billing/invoices">Consultar comprobantes</RouterLink></div>
         <template v-if="!note">
           <h2>Crear borrador</h2><p class="credit-state">El tipo y el punto de venta no se pueden modificar después de crear la nota.</p>
           <form @submit.prevent="createDraft"><div class="credit-grid">
             <label class="credit-field" for="credit-type">Tipo de nota *<Select input-id="credit-type" v-model="noteType" :options="types" option-label="label" option-value="value" placeholder="Seleccioná" :disabled="busy || uncertain" /></label>
             <label class="credit-field" for="credit-point">Punto de venta *<Select input-id="credit-point" v-model="pointId" :options="activePoints" option-label="number" option-value="id" placeholder="Seleccioná" :disabled="busy || uncertain" /></label>
-          </div><Button class="credit-action" type="submit" label="Guardar borrador" :disabled="busy || uncertain || !activePoints.length" :loading="busy" /></form>
+          </div><Button class="credit-action credit-save-btn" type="submit" label="Guardar borrador" :disabled="busy || uncertain || !activePoints.length" :loading="busy" /></form>
         </template>
         <template v-else>
           <h2>{{ typeLabels[note.credit_note_type] }} · {{ note.number ?? `Borrador #${note.id}` }}</h2>
@@ -74,6 +74,7 @@ import { creditNoteTypes as types, taxTreatments as treatments, vatRates as rate
 import { addCreditNoteInvoices, createCreditNote, createCreditNoteItem, deleteCreditNoteInvoice, deleteCreditNoteItem, getCreditNote, getCreditNoteItems, getCreditNotes, getInvoices, getPointsOfSale, issueCreditNote, updateCreditNoteItem } from '../../services/billing.service'
 import { clearSession } from '../../services/session.service'
 import { activeCompany, selectCompany } from '../../stores/company.store'
+import { showSaved } from '../../stores/saveConfirmation.store'
 import '../../assets/css/CreditNotesPage.css'
 
 
@@ -86,7 +87,7 @@ const emptyItem = () => ({ credit_note_invoice: null, description: '', quantity:
 const router = useRouter()
 const points = ref([]); const invoices = ref([]); const notes = ref([]); const note = ref(null); const items = ref([])
 const noteType = ref(null); const pointId = ref(null); const selectedInvoice = ref(null); const item = reactive(emptyItem()); const itemId = ref(null); const itemOpen = ref(false); const itemErrors = ref({})
-const loading = ref(false); const busy = ref(false); const loadError = ref(''); const missingProfile = ref(false); const errorMessage = ref(''); const notice = ref(''); const uncertain = ref(false); const uncertainMessage = ref(''); const confirmIssue = ref(false)
+const loading = ref(false); const busy = ref(false); const loadError = ref(''); const missingProfile = ref(false); const errorMessage = ref(''); const uncertain = ref(false); const uncertainMessage = ref(''); const confirmIssue = ref(false)
 const activePoints = computed(() => points.value.filter(point => point.is_active))
 const drafts = computed(() => notes.value.filter(entry => entry.status === 'draft').map(entry => ({ value: entry.id, label: `#${entry.id} · ${typeLabels[entry.credit_note_type]}` })))
 const associationOptions = computed(() => note.value.credit_note_invoices.map(entry => ({ value: entry.id, label: invoiceLabel(entry.invoice) })))
@@ -128,7 +129,7 @@ watch(activeCompany, (current, previous) => {
  * @author Agustin
  */
 function reset() { 
-  note.value = null; items.value = []; points.value = []; invoices.value = []; notes.value = []; noteType.value = null; pointId.value = null; selectedInvoice.value = null; itemOpen.value = false; itemErrors.value = {}; notice.value = ''; errorMessage.value = ''; uncertain.value = false; uncertainMessage.value = ''; confirmIssue.value = false 
+  note.value = null; items.value = []; points.value = []; invoices.value = []; notes.value = []; noteType.value = null; pointId.value = null; selectedInvoice.value = null; itemOpen.value = false; itemErrors.value = {}; errorMessage.value = ''; uncertain.value = false; uncertainMessage.value = ''; confirmIssue.value = false
 }
 
 /**
@@ -181,7 +182,7 @@ async function loadInitial() {
  * @version 1.0
  * @author Agustin
  */
-function startNew() { if (!allowDiscard()) return; note.value = null; items.value = []; noteType.value = null; pointId.value = null; selectedInvoice.value = null; itemOpen.value = false; errorMessage.value = ''; notice.value = '' }
+function startNew() { if (!allowDiscard()) return; note.value = null; items.value = []; noteType.value = null; pointId.value = null; selectedInvoice.value = null; itemOpen.value = false; errorMessage.value = '' }
 /**
  * Retoma un borrador de nota de cr?dito seleccionado.
  * @version 1.0
@@ -232,8 +233,8 @@ function showError(error, fields = false) {
  */
 async function perform(action, onSuccess, message, fieldErrors = false) {
   if (busy.value || uncertain.value || !activeCompany.value) return
-  const version = generation; const companyId = activeCompany.value.id; busy.value = true; errorMessage.value = ''; notice.value = ''
-  try { const result = await action(companyId); if (version === generation) { onSuccess(result); notice.value = message } }
+  const version = generation; const companyId = activeCompany.value.id; busy.value = true; errorMessage.value = ''
+  try { const result = await action(companyId); if (version === generation) { onSuccess(result); showSaved(message) } }
   catch (error) {
     if (version !== generation) return
     if (!error.status || error.status >= 500) { uncertain.value = true; uncertainMessage.value = note.value ? 'No se pudo confirmar la operación. Comprobá el estado antes de continuar.' : 'No se pudo confirmar la creación. Consultá Comprobantes antes de crear otra nota.' }

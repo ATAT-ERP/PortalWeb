@@ -50,13 +50,26 @@ export function getJournalEntry(companyId, entryId) {
   return api.get(`/accounting/companies/${encodeURIComponent(companyId)}/journal-entries/${encodeURIComponent(entryId)}/`, { auth: true })
 }
 
-/** 
+/**
  * Crea un borrador manual con sus movimientos. 
  * @version 1.0
  * @author Agustin
  * */
 export function createJournalEntry(companyId, data) {
   return api.post(`/accounting/companies/${encodeURIComponent(companyId)}/journal-entries/`, data, { auth: true })
+}
+
+/**
+ * Importa movimientos de un asiento desde un archivo Excel.
+ * @version 1.0
+ * @author Antonio
+ */
+export function importJournalEntry(companyId, data) {
+  const formData = new FormData()
+  formData.append('file', data.file)
+  formData.append('accounting_date', data.accounting_date)
+  formData.append('description', data.description)
+  return api.post(`/accounting/companies/${encodeURIComponent(companyId)}/journal-entries/import/`, formData, { auth: true })
 }
 
 /** 

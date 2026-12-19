@@ -80,7 +80,6 @@
             </div>
           </dl>
 
-          <p v-if="profileSuccess" class="form-message form-message-success">{{ profileSuccess }}</p>
 
           <div class="profile-actions">
             <button type="button" class="profile-edit-button" @click="startEditProfile">Editar datos</button>
@@ -130,7 +129,6 @@
         </div>
 
         <p v-if="formError" class="form-message form-message-error" role="alert">{{ formError }}</p>
-        <p v-if="formSuccess" class="form-message form-message-success">{{ formSuccess }}</p>
 
         <button type="submit" class="account-submit-button" :disabled="isSaving">
           {{ isSaving ? 'Guardando...' : 'Cambiar contraseña' }}
@@ -148,6 +146,7 @@ import { useRouter } from 'vue-router'
 import { UserRound, LockKeyhole } from '@lucide/vue'
 import { changePassword, getById, update } from '../../services/user.service'
 import { clearSession, getProfile, getSession, setProfile } from '../../services/session.service'
+import { showSaved } from '../../stores/saveConfirmation.store'
 import '../../assets/css/AccountPage.css'
 
 const router = useRouter()
@@ -160,7 +159,6 @@ const isEditingProfile = ref(false)
 const isSavingProfile = ref(false)
 const profileForm = ref({ first_name: '', last_name: '' })
 const profileError = ref('')
-const profileSuccess = ref('')
 const profileServerErrors = ref({})
 const profileTouched = ref({ first_name: false, last_name: false })
 
@@ -172,7 +170,6 @@ const passwordForm = ref({
 
 const isSaving = ref(false)
 const formError = ref('')
-const formSuccess = ref('')
 const touched = ref({ current: false, newPass: false, confirmPass: false })
 
 const currentError = computed(() => {
@@ -255,7 +252,6 @@ function startEditProfile() {
   profileTouched.value = { first_name: false, last_name: false }
   profileServerErrors.value = {}
   profileError.value = ''
-  profileSuccess.value = ''
   isEditingProfile.value = true
 }
 
@@ -272,7 +268,6 @@ async function handleSaveProfile() {
   profileTouched.value.first_name = true
   profileTouched.value.last_name = true
   profileError.value = ''
-  profileSuccess.value = ''
   profileServerErrors.value = {}
 
   if (!isProfileFormValid.value) return
@@ -287,7 +282,7 @@ async function handleSaveProfile() {
     profile.value = user
     setProfile(user)
     isEditingProfile.value = false
-    profileSuccess.value = 'Datos personales actualizados correctamente.'
+    showSaved('Datos personales actualizados correctamente.')
   } catch (error) {
     if (error.status === 401 && error.code === 'NEX-USR-010') {
       clearSession()
@@ -313,7 +308,6 @@ async function handleChangePassword() {
   touched.value.newPass = true
   touched.value.confirmPass = true
   formError.value = ''
-  formSuccess.value = ''
 
   if (!isPasswordFormValid.value) return
 
@@ -329,7 +323,7 @@ async function handleChangePassword() {
     )
     passwordForm.value = { current: '', newPass: '', confirmPass: '' }
     touched.value = { current: false, newPass: false, confirmPass: false }
-    formSuccess.value = 'Contraseña actualizada correctamente.'
+    showSaved('Contraseña actualizada correctamente.')
   } catch (error) {
     if (error.status === 401 && error.code === 'NEX-USR-010') {
       clearSession()

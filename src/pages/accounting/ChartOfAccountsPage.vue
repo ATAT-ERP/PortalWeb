@@ -6,90 +6,122 @@
         <h1>Plan de cuentas</h1>
         <p>Administrá las cuentas contables de la compañía activa.</p>
       </div>
-      <Button v-if="activeCompany" type="button" @click="openCreate">
-        <Plus :size="16" aria-hidden="true" /> Nueva cuenta
-      </Button>
     </header>
 
-    <section class="chart-card" aria-labelledby="chart-title">
-      <h2 id="chart-title" class="chart-sr-only">Cuentas contables</h2>
-
+    <section class="chart-card" aria-label="Cuentas contables">
       <div v-if="!activeCompany" class="chart-empty">
         <span class="chart-empty-icon" aria-hidden="true"><Building2 :size="26" /></span>
         <p class="chart-empty-title">Seleccioná una compañía para ver su plan de cuentas.</p>
         <RouterLink to="/companies" class="chart-link">Ir a Compañías</RouterLink>
       </div>
 
-      <p v-else-if="isLoading" class="chart-state" role="status">Cargando plan de cuentas...</p>
-
-      <div v-else-if="listError" class="chart-message chart-message-error" role="alert">
-        {{ listError }}
-        <button type="button" class="chart-retry" @click="loadAccounts()">Reintentar</button>
-      </div>
-
-      <div v-else-if="accounts.length === 0" class="chart-empty">
-        <span class="chart-empty-icon" aria-hidden="true"><BookOpen :size="26" /></span>
-        <p class="chart-empty-title">Esta compañía todavía no tiene cuentas contables.</p>
-        <Button type="button" @click="openCreate">
-          <Plus :size="16" aria-hidden="true" /> Crear la primera cuenta
-        </Button>
-      </div>
-
       <template v-else>
-        <div class="chart-filters" role="search">
-          <div class="chart-filter">
-            <label for="chart-search">Buscar</label>
-            <InputText id="chart-search" v-model="search" class="chart-input" type="search" placeholder="Código o nombre" autocomplete="off" />
+        <div v-if="!listError" class="chart-toolbar" role="search">
+          <div class="chart-search">
+            <label for="chart-search" class="chart-sr-only">Buscar por código o nombre</label>
+            <Search class="chart-search-icon" :size="18" aria-hidden="true" />
+            <InputText id="chart-search" v-model="search" class="chart-search-input" type="search" placeholder="Código o nombre" autocomplete="off" :disabled="isLoading" />
           </div>
           <div class="chart-filter">
-            <label for="chart-type-filter">Tipo</label>
-            <Select v-model="typeFilter" class="chart-input" input-id="chart-type-filter" :options="accountTypes" option-label="label" option-value="value" placeholder="Todos los tipos" show-clear />
+            <label for="chart-type-filter" class="chart-sr-only">Tipo de cuenta</label>
+            <Select v-model="typeFilter" input-id="chart-type-filter" :options="accountTypes" option-label="label" option-value="value" placeholder="Todos los tipos" show-clear :disabled="isLoading" />
           </div>
-          <div class="chart-filter">
-            <label for="chart-status-filter">Estado</label>
-            <Select v-model="statusFilter" class="chart-input" input-id="chart-status-filter" :options="statusOptions" option-label="label" option-value="value" placeholder="Todas" show-clear />
+          <div class="chart-filter chart-filter-wide">
+            <label for="chart-status-filter" class="chart-sr-only">Estado de la cuenta</label>
+            <Select v-model="statusFilter" input-id="chart-status-filter" :options="statusOptions" option-label="label" option-value="value" placeholder="Todos los estados" show-clear :disabled="isLoading" />
           </div>
+          <button v-tooltip.bottom="'Nueva cuenta'" type="button" class="chart-add-button" aria-label="Nueva cuenta" @click="openCreate">
+            <Plus :size="20" aria-hidden="true" />
+          </button>
         </div>
 
-        <p class="chart-count" role="status">Mostrando {{ visibleAccounts.length }} de {{ accounts.length }} cuentas</p>
-       
-        <p v-if="actionError" class="chart-message chart-message-error" role="alert">{{ actionError }}</p>
+        <p v-if="isLoading" class="chart-state" role="status">Cargando plan de cuentas...</p>
 
-        <DataTable :value="visibleAccounts" data-key="id" scrollable>
-          <template #empty>No se encontraron cuentas con esos filtros.</template>
-          <Column header="Código">
-            <template #body="{ data }">
-              <span :class="['chart-code', { 'chart-code-parent': isParent(data.code) }]" :style="{ '--chart-depth': depthOf(data.code) }">
-                <component :is="isParent(data.code) ? Folder : FileText" :size="16" aria-hidden="true" />
-                <span class="chart-sr-only">Nivel {{ depthOf(data.code) + 1 }}:</span>
-                {{ data.code }}
+        <div v-else-if="listError" class="chart-message chart-message-error" role="alert">
+          {{ listError }}
+          <button type="button" class="chart-retry" @click="loadAccounts()">Reintentar</button>
+        </div>
+
+        <div v-else-if="accounts.length === 0" class="chart-empty">
+          <span class="chart-empty-icon" aria-hidden="true"><BookOpen :size="26" /></span>
+          <p class="chart-empty-title">Esta compañía todavía no tiene cuentas contables.</p>
+          <p class="chart-state">Creá la primera con el botón +.</p>
+        </div>
+
+        <template v-else>
+          <div class="chart-list-header">
+            <div class="chart-list-heading">
+              <h2>Cuentas contables</h2>
+              <span class="chart-count" role="status" :aria-label="`Mostrando ${visibleAccounts.length} de ${accounts.length} cuentas`">{{ countLabel }}</span>
+            </div>
+            <p class="chart-summary">
+              <span class="chart-summary-item chart-summary-active">
+                <CircleCheck :size="16" aria-hidden="true" />{{ activeCount }} {{ activeCount === 1 ? 'activa' : 'activas' }}
               </span>
-            </template>
-          </Column>
-          <Column header="Nombre">
-            <template #body="{ data }">
-              <span :class="{ 'chart-name-parent': isParent(data.code), 'chart-name-inactive': !data.is_active }">{{ data.name }}</span>
-            </template>
-          </Column>
-          <Column header="Tipo">
-            <template #body="{ data }"><Tag severity="secondary" :value="typeLabels[data.account_type]" /></template>
-          </Column>
-          <Column header="Estado">
-            <template #body="{ data }"><Tag :severity="data.is_active ? 'success' : 'secondary'" :value="data.is_active ? 'Activa' : 'Inactiva'" /></template>
-          </Column>
-          <Column header="Acciones">
-            <template #body="{ data }">
-              <div class="chart-row-actions">
-                <Button type="button" size="small" severity="secondary" outlined @click="openEdit(data)">
-                  <Pencil :size="16" aria-hidden="true" /> Editar
-                </Button>
-                <Button type="button" size="small" severity="secondary" outlined :disabled="togglingId !== null" :loading="togglingId === data.id" @click="toggleActive(data)">
-                  <Power :size="16" aria-hidden="true" /> {{ data.is_active ? 'Desactivar' : 'Activar' }}
-                </Button>
+              <span class="chart-summary-item">
+                <CircleMinus :size="16" aria-hidden="true" />{{ inactiveCount }} {{ inactiveCount === 1 ? 'inactiva' : 'inactivas' }}
+              </span>
+            </p>
+          </div>
+
+          <p v-if="actionError" class="chart-message chart-message-error" role="alert">{{ actionError }}</p>
+
+          <p v-if="visibleAccounts.length === 0" class="chart-state">No se encontraron cuentas con esos filtros.</p>
+
+          <ul v-else class="chart-list" role="list">
+            <li
+              v-for="account in visibleAccounts"
+              :key="account.id"
+              :class="['chart-record', typeClass(account.account_type), { 'chart-record-parent': isParent(account.code), 'chart-record-inactive': !account.is_active }]"
+              :style="{ '--chart-depth': depthOf(account.code) }"
+            >
+              <div class="chart-record-main">
+                <strong class="chart-record-name"><span class="chart-sr-only">Nivel {{ depthOf(account.code) + 1 }}: </span>{{ account.name }}</strong>
+                <span class="chart-record-code">Código: {{ account.code }}</span>
               </div>
-            </template>
-          </Column>
-        </DataTable>
+
+              <div class="chart-record-type">
+                <span class="chart-record-label">Tipo de cuenta</span>
+                <span class="chart-type-pill">{{ typeLabels[account.account_type] }}</span>
+              </div>
+
+              <div class="chart-record-status">
+                <span class="chart-record-label" aria-hidden="true">Estado</span>
+                <span
+                  v-tooltip.top="account.is_active ? 'Cuenta activa' : 'Cuenta inactiva'"
+                  :class="['chart-status-icon', account.is_active ? 'chart-status-active' : 'chart-status-inactive']"
+                  role="img"
+                  :aria-label="account.is_active ? 'Cuenta activa' : 'Cuenta inactiva'"
+                >
+                  <component :is="account.is_active ? CircleCheck : CircleMinus" :size="20" aria-hidden="true" />
+                </span>
+              </div>
+
+              <div class="chart-record-actions">
+                <button
+                  v-tooltip.top="'Editar cuenta'"
+                  type="button"
+                  class="chart-icon-button chart-icon-button-edit"
+                  :aria-label="`Editar cuenta ${account.name}`"
+                  @click="openEdit(account)"
+                >
+                  <Pencil :size="17" aria-hidden="true" />
+                </button>
+                <button
+                  v-tooltip.top="account.is_active ? 'Desactivar cuenta' : 'Activar cuenta'"
+                  type="button"
+                  :class="['chart-icon-button', account.is_active ? 'chart-icon-button-deactivate' : 'chart-icon-button-activate', { 'is-busy': togglingId === account.id }]"
+                  :aria-label="`${account.is_active ? 'Desactivar' : 'Activar'} cuenta ${account.name}`"
+                  :aria-busy="togglingId === account.id"
+                  :disabled="togglingId !== null"
+                  @click="toggleActive(account)"
+                >
+                  <Power :size="17" aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          </ul>
+        </template>
       </template>
     </section>
 
@@ -121,8 +153,8 @@
         <p v-if="formError" class="chart-message chart-message-error" role="alert">{{ formError }}</p>
 
         <div class="chart-form-actions">
-          <Button type="button" label="Cancelar" severity="secondary" outlined :disabled="isSaving" @click="dialogVisible = false" />
-          <Button type="submit" :loading="isSaving" :disabled="isSaving">
+          <Button type="button" label="Cancelar" class="chart-cancel-btn" severity="secondary" outlined :disabled="isSaving" @click="dialogVisible = false" />
+          <Button type="submit" class="chart-save-btn" :loading="isSaving" :disabled="isSaving">
             {{ isSaving ? 'Guardando...' : editingAccount ? 'Guardar cambios' : 'Crear cuenta' }}
           </Button>
         </div>
@@ -136,14 +168,12 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BookOpen, Building2, FileText, Folder, Pencil, Plus, Power } from '@lucide/vue'
+import { BookOpen, Building2, CircleCheck, CircleMinus, Pencil, Plus, Power, Search } from '@lucide/vue'
 import Button from 'primevue/button'
-import Column from 'primevue/column'
-import DataTable from 'primevue/datatable'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
-import Tag from 'primevue/tag'
+import Tooltip from 'primevue/tooltip'
 import BackLink from '../../components/BackLink.vue'
 import { accountTypes } from '../../constants/accounting.constants'
 import { createAccount, getAccounts, updateAccount } from '../../services/accounting.service'
@@ -152,9 +182,20 @@ import { showSaved } from '../../stores/saveConfirmation.store'
 import { activeCompany } from '../../stores/company.store'
 import '../../assets/css/ChartOfAccountsPage.css'
 
+// Registro local de la directiva: evita tocar main.js
+const vTooltip = Tooltip
+
 const typeLabels = Object.fromEntries(accountTypes.map(option => [option.value, option.label]))
 const statusOptions = [{ label: 'Activas', value: 'active' }, { label: 'Inactivas', value: 'inactive' }]
 const formFields = ['code', 'name', 'account_type']
+// Clase de color por tipo de cuenta (los tonos se definen en ChartOfAccountsPage.css)
+const TYPE_CLASSES = {
+  ASSET: 'chart-type-asset',
+  LIABILITY: 'chart-type-liability',
+  EQUITY: 'chart-type-equity',
+  REVENUE: 'chart-type-revenue',
+  EXPENSE: 'chart-type-expense'
+}
 
 const router = useRouter()
 const route = useRoute()
@@ -207,6 +248,15 @@ const visibleAccounts = computed(() => {
   })
 })
 
+// Resumen y contador de la cabecera del listado (solo para mostrar)
+const activeCount = computed(() => visibleAccounts.value.filter(account => account.is_active).length)
+const inactiveCount = computed(() => visibleAccounts.value.length - activeCount.value)
+const countLabel = computed(() =>
+  visibleAccounts.value.length === accounts.value.length
+    ? String(accounts.value.length)
+    : `${visibleAccounts.value.length} de ${accounts.value.length}`
+)
+
 watch(activeCompany, () => {
   accounts.value = []
   search.value = ''
@@ -256,6 +306,15 @@ function depthOf(code) {
  */
 function isParent(code) {
   return parentCodes.value.has(code)
+}
+
+/**
+ * Devuelve la clase de color asociada al tipo de cuenta.
+ * @version 1.0
+ * @author Thiago
+ */
+function typeClass(type) {
+  return TYPE_CLASSES[type] ?? 'chart-type-other'
 }
 
 /**

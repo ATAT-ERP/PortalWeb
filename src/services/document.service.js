@@ -65,3 +65,28 @@ export function getDocumentSheets(id) {
 export function getDocumentSheet(id, sheetName) {
   return api.get(`/cloud/files/${id}/sheets/${encodeURIComponent(sheetName)}/`, { auth: true })
 }
+
+/**
+ * Lee el contenido de un documento para mostrarlo en pantalla sin descargarlo.
+ * Pide la URL firmada a NexusBack y la lee directamente: api.js antepone la URL
+ * base y adjunta el token de la sesión, que no debe enviarse a Supabase Storage.
+ * El contenido se envuelve con el tipo MIME conocido para que el navegador lo
+ * interprete bien aunque Storage lo sirva como adjunto.
+ *
+ * @param {string} id Identificador UUID del documento.
+ * @param {string} mimeType Tipo MIME informado por NexusBack.
+ * @returns {Promise<Blob>} Contenido del documento.
+ * @version 1.0
+ * @author Thiago
+ */
+export async function getDocumentBlob(id, mimeType) {
+  const { url } = await downloadDocument(id)
+
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error()
+    return new Blob([await response.blob()], { type: mimeType })
+  } catch {
+    throw new Error('No se pudo leer el archivo. Intentá nuevamente.')
+  }
+}

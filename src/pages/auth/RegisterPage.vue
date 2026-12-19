@@ -11,13 +11,7 @@
       <div v-if="registered">
         <div class="register-success-layout">
           <div class="register-success-sidebar">
-            <div class="register-brand-row">
-              <span class="register-logo-mark">AT</span>
-              <div class="register-brand-text">
-                <span class="register-brand-name">A.T.A.T. ERP</span>
-              </div>
-            </div>
-            <p class="register-sidebar-subtitle">Gestión clara para tu empresa</p>
+            <img class="register-logo" src="../../assets/img/atatLogo.png" alt="A.T.A.T. ERP" />
           </div>
 
           <div class="register-divider" aria-hidden="true"></div>
@@ -39,13 +33,7 @@
       <template v-else>
         <div class="register-layout">
           <div class="register-sidebar">
-            <div class="register-brand-row">
-              <span class="register-logo-mark">AT</span>
-              <div class="register-brand-text">
-                <span class="register-brand-name">A.T.A.T. ERP</span>
-              </div>
-            </div>
-            <p class="register-sidebar-subtitle">Gestión clara para tu empresa</p>
+            <img class="register-logo" src="../../assets/img/atatLogo.png" alt="A.T.A.T. ERP" />
           </div>
 
           <div class="register-divider" aria-hidden="true"></div>
