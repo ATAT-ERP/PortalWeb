@@ -129,6 +129,7 @@
 
 .login-back-link:focus-visible,
 .login-submit-button:focus-visible,
+.login-google-button:focus-visible,
 .login-toggle-password:focus-visible,
 .login-forgot-link:focus-visible {
   outline: 2px solid var(--landing-red-dark);
@@ -319,6 +320,40 @@
   cursor: not-allowed;
   opacity: 0.6;
 }
+
+.login-method-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--landing-slate);
+  font-size: 0.85rem;
+}
+
+.login-method-divider::before,
+.login-method-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--landing-border);
+}
+
+.login-google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.65rem;
+  border: 1px solid #747775;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #1f1f1f;
+  font: 500 0.875rem 'Manrope', sans-serif;
+  cursor: pointer;
+}
+
+.login-google-button:hover:not(:disabled) { background: #f8f9fa; }
+.login-google-button:disabled { cursor: not-allowed; opacity: 0.6; }
 
 .login-links {
   display: flex;
