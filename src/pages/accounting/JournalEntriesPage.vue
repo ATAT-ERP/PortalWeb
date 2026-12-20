@@ -240,6 +240,9 @@
               <p class="journal-form-section-hint">Cargá las cuentas y los importes del asiento.</p>
             </div>
             <div class="journal-form-section-tools">
+              <Button v-tooltip.top="'Descargar plantilla Excel'" type="button" class="journal-icon-btn journal-icon-btn-muted" severity="secondary" outlined aria-label="Descargar plantilla Excel" title="Descargar plantilla Excel" :loading="isDownloadingTemplate" :disabled="isDownloadingTemplate || !activeCompany" @click="downloadTemplate">
+                <FileDown :size="17" aria-hidden="true" />
+              </Button>
               <input
                 ref="importInput"
                 class="journal-import-input"
@@ -252,10 +255,9 @@
               <Button
                 type="button"
                 class="journal-icon-btn journal-icon-btn-import"
-                severity="secondary"
-                outlined
-                aria-label="Importar desde Excel"
-                title="Importar desde Excel"
+                aria-label="Importar movimientos desde Excel"
+                v-tooltip.top="'Importar movimientos desde Excel'"
+                title="Importar movimientos desde Excel"
                 :loading="isImporting"
                 :disabled="isSavingDraft || isImporting || isLoadingAccounts"
                 @click="openImportPicker"
@@ -274,7 +276,7 @@
                 <button
                   type="button"
                   class="journal-movement-remove"
-                  :disabled="isSavingDraft || draftForm.lines.length <= 2"
+                  :disabled="isSavingDraft || isImporting"
                   aria-label="Quitar movimiento"
                   title="Quitar movimiento"
                   @click="draftForm.lines.splice(index, 1)"
@@ -285,24 +287,24 @@
               <div class="journal-movement-grid">
                 <label class="journal-field journal-movement-account">
                   <span class="journal-field-label">Cuenta contable</span>
-                  <Select v-model="line.account" class="journal-input" :options="activeAccountOptions" option-label="label" option-value="value" placeholder="Seleccioná una cuenta" filter :disabled="isSavingDraft || isLoadingAccounts" />
+                  <Select v-model="line.account" class="journal-input" :options="activeAccountOptions" option-label="label" option-value="value" placeholder="Seleccioná una cuenta" filter :disabled="isSavingDraft || isImporting || isLoadingAccounts" />
                 </label>
                 <label class="journal-field journal-movement-amount">
                   <span class="journal-field-label">Debe</span>
-                  <InputText v-model="line.debit" class="journal-input journal-input-amount" type="number" min="0" step="0.01" placeholder="0,00" inputmode="decimal" :disabled="isSavingDraft" />
+                  <InputText v-model="line.debit" class="journal-input journal-input-amount" type="number" min="0" step="0.01" placeholder="0,00" inputmode="decimal" :disabled="isSavingDraft || isImporting" />
                 </label>
                 <label class="journal-field journal-movement-amount">
                   <span class="journal-field-label">Haber</span>
-                  <InputText v-model="line.credit" class="journal-input journal-input-amount" type="number" min="0" step="0.01" placeholder="0,00" inputmode="decimal" :disabled="isSavingDraft" />
+                  <InputText v-model="line.credit" class="journal-input journal-input-amount" type="number" min="0" step="0.01" placeholder="0,00" inputmode="decimal" :disabled="isSavingDraft || isImporting" />
                 </label>
                 <label class="journal-field journal-movement-concept">
                   <span class="journal-field-label">Concepto <span class="journal-field-optional">(opcional)</span></span>
-                  <InputText v-model="line.description" class="journal-input" placeholder="Si lo dejás vacío, se usa la descripción del asiento" :disabled="isSavingDraft" />
+                  <InputText v-model="line.description" class="journal-input" placeholder="Si lo dejás vacío, se usa la descripción del asiento" :disabled="isSavingDraft || isImporting" />
                 </label>
               </div>
             </article>
 
-            <button type="button" class="journal-add-movement" :disabled="isSavingDraft" aria-label="Agregar movimiento" title="Agregar movimiento" @click="addLine">
+            <button type="button" class="journal-add-movement" :disabled="isSavingDraft || isImporting" aria-label="Agregar movimiento" title="Agregar movimiento" @click="addLine">
               <CirclePlus :size="17" aria-hidden="true" />
               <span>Agregar movimiento</span>
             </button>
@@ -345,7 +347,7 @@
             <X :size="16" aria-hidden="true" />
             <span>Cancelar</span>
           </Button>
-          <Button type="submit" class="journal-save-btn" :loading="isSavingDraft" :disabled="isSavingDraft || isLoadingAccounts || activeAccounts.length === 0" aria-label="Guardar borrador" title="Guardar borrador">
+          <Button type="submit" class="journal-save-btn" :loading="isSavingDraft" :disabled="isSavingDraft || isImporting || isLoadingAccounts || activeAccounts.length === 0" aria-label="Guardar borrador" title="Guardar borrador">
             <Save :size="16" aria-hidden="true" />
             <span>{{ isSavingDraft ? 'Guardando...' : 'Guardar borrador' }}</span>
           </Button>
@@ -360,7 +362,7 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { AlertCircle, Building2, Check, CircleCheck, CircleDashed, CirclePlus, Eraser, Eye, FilePenLine, FileUp, Layers, Plus, RefreshCw, Save, ScrollText, Search, Trash2, Undo2, X } from '@lucide/vue'
+import { AlertCircle, Building2, Check, CircleCheck, CircleDashed, CirclePlus, Eraser, Eye, FileDown, FilePenLine, FileUp, Layers, Plus, RefreshCw, Save, ScrollText, Search, Trash2, Undo2, X } from '@lucide/vue'
 import BackLink from '../../components/BackLink.vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
@@ -370,7 +372,7 @@ import InputText from 'primevue/inputtext'
 import Paginator from 'primevue/paginator'
 import Select from 'primevue/select'
 import { journalEntrySources, journalEntryStatuses } from '../../constants/accounting.constants'
-import { createJournalEntry, getAccounts, getJournalEntries, getJournalEntry, getJournalEntryDraft, getJournalEntryDrafts, importJournalEntry, publishJournalEntry, reverseJournalEntry } from '../../services/accounting.service'
+import { createJournalEntry, getAccounts, getJournalEntries, getJournalEntry, getJournalEntryDraft, getJournalEntryDrafts, getJournalEntryTemplate, previewJournalEntry, publishJournalEntry, reverseJournalEntry } from '../../services/accounting.service'
 import { clearSession } from '../../services/session.service'
 import { activeCompany } from '../../stores/company.store'
 import '../../assets/css/JournalEntriesPage.css'
@@ -402,6 +404,7 @@ const accountsError = ref('')
 const accounts = ref([])
 const isSavingDraft = ref(false)
 const isImporting = ref(false)
+const isDownloadingTemplate = ref(false)
 const draftError = ref('')
 const importError = ref('')
 const importInput = ref(null)
@@ -421,6 +424,7 @@ const pageRows = ref(12)
 let listRequest = 0
 let detailRequest = 0
 let accountsRequest = 0
+let importRequest = 0
 
 const backTarget = computed(() => {
   const previous = router.options.history.state.back
@@ -546,8 +550,26 @@ function addLine() {
 }
 
 function hasDraftData() {
-  if (String(draftForm.description ?? '').trim() !== '') return true
   return draftForm.lines.some(line => line.account !== null || String(line.description ?? '').trim() !== '' || String(line.debit ?? '').trim() !== '' || String(line.credit ?? '').trim() !== '')
+}
+
+async function downloadTemplate() {
+  const companyId = activeCompany.value.id
+  isDownloadingTemplate.value = true
+  importError.value = ''
+  try {
+    const file = await getJournalEntryTemplate(companyId)
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'plantilla_asiento_contable.xlsx'
+    link.click()
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    if (!handleUnauthorized(error)) importError.value = 'No se pudo descargar la plantilla. Intentá nuevamente.'
+  } finally {
+    isDownloadingTemplate.value = false
+  }
 }
 
 function openImportPicker() {
@@ -574,7 +596,7 @@ function mapImportedLines(lines) {
 }
 
 function formatImportError(error) {
-  if (error.status === 401 || error.status === 403) return ''
+  if (error.status === 403) return 'No tenés permiso para importar movimientos en esta compañía.'
   const errors = error.errors
   if (errors && typeof errors === 'object') {
     if (typeof errors.file === 'string') return errors.file
@@ -633,46 +655,35 @@ async function handleImportFile(event) {
     if (importInput.value) importInput.value.value = ''
     return
   }
-  if (!draftForm.accounting_date || !String(draftForm.description ?? '').trim()) {
-    importError.value = 'Completá la fecha contable y la descripción antes de importar el archivo.'
-    if (importInput.value) importInput.value.value = ''
-    return
-  }
-  if (hasDraftData() && !window.confirm('Ya cargaste movimientos o datos en el formulario. ¿Querés reemplazarlos por los movimientos importados?')) {
+  if (hasDraftData() && !window.confirm('Ya cargaste movimientos en el formulario. ¿Querés reemplazarlos por los movimientos importados?')) {
     if (importInput.value) importInput.value.value = ''
     return
   }
 
   const companyId = activeCompany.value.id
-  const previousLines = draftForm.lines.map(line => ({ ...line }))
+  const request = ++importRequest
   isImporting.value = true
   try {
-    const result = await importJournalEntry(companyId, {
-      file,
-      accounting_date: draftForm.accounting_date,
-      description: draftForm.description.trim()
-    })
-    if (activeCompany.value?.id !== companyId || !createVisible.value) return
-    const importedLines = Array.isArray(result?.lines) ? mapImportedLines(result.lines) : []
-    if (importedLines.length === 0) {
-      importError.value = 'El archivo no contiene movimientos para importar.'
-      return
-    }
-    // El endpoint de importación crea el borrador en backend; se cargan los movimientos para revisión.
+    const result = await previewJournalEntry(companyId, file)
+    if (request !== importRequest || activeCompany.value?.id !== companyId || !createVisible.value) return
+    const importedLines = mapImportedLines(result.lines)
     draftForm.lines = importedLines
-    showSaved('Movimientos importados correctamente.')
+    showSaved(`Se importaron ${importedLines.length} movimientos.`)
   } catch (error) {
-    if (activeCompany.value?.id !== companyId) return
+    if (request !== importRequest || activeCompany.value?.id !== companyId) return
     if (handleUnauthorized(error)) return
-    draftForm.lines = previousLines
     importError.value = formatImportError(error)
   } finally {
-    isImporting.value = false
-    if (importInput.value) importInput.value.value = ''
+    if (request === importRequest) {
+      isImporting.value = false
+      if (importInput.value) importInput.value.value = ''
+    }
   }
 }
 
 function resetDraftForm() {
+  importRequest++
+  isImporting.value = false
   draftForm.accounting_date = todayISO()
   draftForm.description = ''
   draftForm.currency = 'ARS'
@@ -727,6 +738,7 @@ async function saveDraft() {
     credit: decimalText(line.credit)
   }))
   if (!draftForm.accounting_date || !draftForm.description.trim()) { draftError.value = 'Completá la fecha y la descripción.'; return }
+  if (!lines.length) { draftError.value = 'Agregá al menos un movimiento.'; return }
   if (lines.some(line => !line.account || line.description.trim() === '' || line.debit === null || line.credit === null || (cents(line.debit) > 0n && cents(line.credit) > 0n) || (cents(line.debit) === 0n && cents(line.credit) === 0n))) { draftError.value = 'Cada movimiento necesita una cuenta y un importe válido en Debe o Haber.'; return }
   const companyId = activeCompany.value.id
   isSavingDraft.value = true

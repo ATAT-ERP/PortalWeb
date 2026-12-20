@@ -60,16 +60,28 @@ export function createJournalEntry(companyId, data) {
 }
 
 /**
- * Importa movimientos de un asiento desde un archivo Excel.
+ * Previsualiza movimientos de un asiento desde un archivo Excel.
  * @version 1.0
  * @author Antonio
  */
+export function previewJournalEntry(companyId, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return api.post(`/accounting/companies/${encodeURIComponent(companyId)}/journal-entries/import/preview/`, formData, { auth: true })
+}
+
+/** Importa un archivo Excel y crea un borrador en NexusBack. */
 export function importJournalEntry(companyId, data) {
   const formData = new FormData()
   formData.append('file', data.file)
   formData.append('accounting_date', data.accounting_date)
   formData.append('description', data.description)
   return api.post(`/accounting/companies/${encodeURIComponent(companyId)}/journal-entries/import/`, formData, { auth: true })
+}
+
+/** Descarga la plantilla oficial de movimientos de la compañía. */
+export function getJournalEntryTemplate(companyId) {
+  return api.get(`/accounting/companies/${encodeURIComponent(companyId)}/journal-entries/template/`, { auth: true, responseType: 'blob' })
 }
 
 /** 
