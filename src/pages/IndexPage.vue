@@ -5,7 +5,9 @@
       <RouterLink to="/" class="index-brand" aria-label="A.T.A.T., inicio">A.T.A.T<span>.</span></RouterLink>
       <nav class="index-nav" aria-label="Navegación principal">
         <a href="#funciones">Qué podés hacer</a>
-        <a href="#publico">Para quién</a>
+        <a href="#beneficios">Beneficios</a>
+        <a href="#plataformas">Plataformas</a>
+        <a href="#planes">Planes</a>
       </nav>
       <Button class="index-login" :as="RouterLink" to="/login">
         Ingresar <ArrowUpRight :size="16" aria-hidden="true" />
@@ -57,28 +59,46 @@
         </div>
       </section>
 
-      <section id="publico" class="index-section index-audience" aria-labelledby="audience-title">
-        <div ref="audienceHeading" class="index-heading" data-reveal>
+      <section id="plataformas" class="index-section index-platforms" aria-labelledby="platforms-title">
+        <div class="index-heading" data-reveal>
           <p class="index-eyebrow">03 / Tu manera de trabajar</p>
-          <h2 id="audience-title">Detrás de cada gestión,<br />hay alguien como vos.</h2>
+          <h2 id="platforms-title">Tu gestión, estés donde estés.</h2>
         </div>
-        <div class="index-audience-grid">
-          <article ref="audienceOne" data-reveal>
-            <Store :size="26" aria-hidden="true" />
-            <h3>Pequeñas PyMEs</h3>
-            <p>Un espacio para reunir la información de tu empresa y tener sus documentos a mano.</p>
+        <div class="index-platform-scene">
+          <article class="index-platform index-platform-web" data-reveal>
+            <div class="index-platform-icon"><Monitor :size="30" aria-hidden="true" /></div>
+            <h3>Plataforma web</h3>
+            <p>Tu entorno principal de trabajo, con las herramientas necesarias para administrar clientes, documentación y operaciones contables.</p>
+            <span ref="webAnchor" class="index-platform-anchor" aria-hidden="true"></span>
           </article>
-          <article ref="audienceTwo" data-reveal style="--delay: 80ms">
-            <Calculator :size="26" aria-hidden="true" />
-            <h3>Contadores y pequeños estudios</h3>
-            <p>Distintas empresas, un mismo lugar. Organizá la documentación de cada una sin perder el contexto.</p>
+          <article class="index-platform index-platform-mobile" data-reveal style="--delay: 80ms">
+            <div class="index-platform-icon"><Smartphone :size="30" aria-hidden="true" /></div>
+            <h3>Aplicación Android</h3>
+            <p>Accedé a información y herramientas complementarias desde tu teléfono, acompañando tu trabajo fuera del escritorio.</p>
+            <span ref="mobileAnchor" class="index-platform-anchor" aria-hidden="true"></span>
           </article>
         </div>
-        <div ref="closingAnchor" class="index-closing" data-reveal>
-          <p>Empezá por poner todo en su lugar.</p>
+      </section>
+      <section id="planes" class="index-section index-plans" aria-labelledby="plans-title">
+        <div class="index-heading" data-reveal>
+          <p class="index-eyebrow">04 / Una suscripción</p>
+          <h2 id="plans-title">Todo incluido. Un solo plan.</h2>
+          <p>Dos plataformas, una suscripción. Accedé a las herramientas de A.T.A.T. sin elegir entre distintos planes.</p>
+        </div>
+        <div class="index-plan-card" data-reveal>
+          <span ref="planAnchor" class="index-plan-anchor" aria-hidden="true"></span>
+          <h3>Plan A.T.A.T.</h3>
+          <p class="index-plan-price">$45.000 <span>/ mes</span></p>
+          <p class="index-plan-tax">ARS · IVA incluido</p>
+          <ul>
+            <li><Check :size="18" aria-hidden="true" /> Acceso a la plataforma web.</li>
+            <li><Check :size="18" aria-hidden="true" /> Aplicación Android incluida.</li>
+            <li><Check :size="18" aria-hidden="true" /> Todos los módulos del sistema.</li>
+            <li><Check :size="18" aria-hidden="true" /> 14 días de prueba gratuita en la web.</li>
+          </ul>
+          <p class="index-plan-note">Propuesta comercial: la suscripción y la prueba gratuita aún no se activan desde el registro.</p>
           <Button :as="RouterLink" to="/register">Crear mi cuenta <ArrowRight :size="18" aria-hidden="true" /></Button>
         </div>
-        <div ref="endAnchor" class="index-endpoint" aria-hidden="true"></div>
       </section>
       <LandingJourney :container="journeyContainer" :stops="journeyStops" />
     </main>
@@ -89,7 +109,7 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowDown, ArrowRight, ArrowUpRight, Building2, Calculator, CalendarDays, Cloud, FileText, Layers3, ListChecks, Search, Store, Users } from '@lucide/vue'
+import { ArrowDown, ArrowRight, ArrowUpRight, Building2, Calculator, CalendarDays, Check, Cloud, FileText, Layers3, ListChecks, Monitor, Search, Smartphone, Users } from '@lucide/vue'
 import Button from 'primevue/button'
 import LandingJourney from '../components/landing/LandingJourney.vue'
 import '../assets/css/IndexPage.css'
@@ -114,25 +134,23 @@ const heroAnchor = ref(null)
 const featuresHeading = ref(null)
 const featureAnchors = ref([])
 const benefitAnchors = ref([])
-const audienceHeading = ref(null)
-const audienceOne = ref(null)
-const audienceTwo = ref(null)
-const closingAnchor = ref(null)
-const endAnchor = ref(null)
+const webAnchor = ref(null)
+const mobileAnchor = ref(null)
+const planAnchor = ref(null)
 // Consecutive stops connect. An array groups cards whose layout can span several rows.
 // Wrap a stop in { target, style, curvature, offset, dashed } to customize incoming paths.
 const journeyStops = computed(() => [
   heroAnchor.value,
   ...featureAnchors.value.map((target, index) => ({ target, feature: true, avoid: index === 0 ? featuresHeading.value : null })),
   ...benefitAnchors.value.map(target => ({ target, benefit: true })),
-  { target: audienceHeading.value, fromBenefit: true, style: 'rounded' },
-  [audienceOne.value, audienceTwo.value],
-  closingAnchor.value,
-  endAnchor.value
+  { target: webAnchor.value, platformEntry: true },
+  { target: mobileAnchor.value, platform: true },
+  { target: planAnchor.value, plan: true }
 ])
 let observer
 let motion
 let heroWordTimer
+let initialHashFrame
 function startHeroWordRotation() {
   if (!motion.matches && !heroWordTimer) {
     heroWordTimer = window.setInterval(() => {
@@ -155,6 +173,18 @@ function revealAll() {
     landing.value.querySelectorAll('[data-reveal]').forEach(element => element.classList.remove('reveal-pending'))
   }
 }
+function revealHashSection() {
+  const id = window.location.hash.slice(1)
+  if (!['funciones', 'beneficios', 'plataformas', 'planes'].includes(id)) return
+  const section = document.getElementById(id)
+  const bottom = section.getBoundingClientRect().bottom
+  landing.value.querySelectorAll('.reveal-pending').forEach(element => {
+    if (element.getBoundingClientRect().top <= bottom) {
+      element.classList.remove('reveal-pending')
+      observer.unobserve(element)
+    }
+  })
+}
 onMounted(() => {
   motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   observer = new IntersectionObserver(entries => {
@@ -176,12 +206,19 @@ onMounted(() => {
   }
   motion.addEventListener('change', revealAll)
   motion.addEventListener('change', updateHeroWordRotation)
+  window.addEventListener('hashchange', revealHashSection)
+  revealHashSection()
+  if (['#funciones', '#beneficios', '#plataformas', '#planes'].includes(window.location.hash)) {
+    initialHashFrame = requestAnimationFrame(() => document.getElementById(window.location.hash.slice(1)).scrollIntoView())
+  }
   startHeroWordRotation()
 })
 onBeforeUnmount(() => {
+  cancelAnimationFrame(initialHashFrame)
   observer.disconnect()
   motion.removeEventListener('change', revealAll)
   motion.removeEventListener('change', updateHeroWordRotation)
+  window.removeEventListener('hashchange', revealHashSection)
   window.clearInterval(heroWordTimer)
 })
 </script>

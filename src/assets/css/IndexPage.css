@@ -295,14 +295,6 @@
   vector-effect: non-scaling-stroke;
 }
 
-.index-page .landing-journey-track {
-  opacity: 0.11;
-}
-
-.index-page .landing-journey-progress {
-  transition: stroke-dashoffset 80ms linear;
-}
-
 .index-page .landing-journey-dashed {
   stroke-dasharray: 6px 6px;
 }
@@ -330,7 +322,7 @@
   margin: 0 auto 3rem;
 }
 
-.index-heading, .index-scroll, .index-audience-grid article, .index-closing {
+.index-heading, .index-scroll {
   background: var(--landing-background);
 }
 
@@ -415,13 +407,13 @@
   background: var(--landing-surface);
 }
 .index-page .ecosystem-feature h3 { margin: .8rem 0 .4rem; }
-.ecosystem-feature p, .index-benefits p, .index-audience-grid p {
+.ecosystem-feature p, .index-benefits p, .index-platform p {
   margin: 0;
   color: var(--landing-slate);
   font-size: .92rem;
   line-height: 1.8;
 }
-.index-benefits svg, .index-audience-grid svg { color: var(--landing-red-dark); stroke-width: 1.5; }
+.index-benefits svg { color: var(--landing-red-dark); stroke-width: 1.5; }
 
 .benefit {
   display: grid;
@@ -442,53 +434,76 @@
 .index-page .benefit h3 { margin: 0 0 .45rem; font-size: 1.3rem; line-height: 1.3; }
 .index-benefits .benefit p { font-size: 1rem; line-height: 1.7; }
 
-.index-audience .index-heading {
-  max-width: 48rem;
-  margin-left: 7%;
-  text-align: left;
-}
-
-.index-audience-grid {
+.index-platform-scene {
   display: grid;
-  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
-  gap: clamp(3rem, 8vw, 8rem);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(5rem, 12vw, 10rem);
   max-width: 960px;
   margin: 0 auto;
 }
 
-.index-audience-grid article {
-  padding: 2rem 0 0 1.35rem;
-  border-top: 1px solid var(--landing-border);
-  border-left: 2px solid var(--landing-red);
-  background: var(--landing-background);
+.index-platform {
+  position: relative;
+  min-width: 0;
 }
 
-.index-audience-grid article:nth-child(2) {
-  margin-top: 4rem;
-  border-left-color: var(--landing-slate);
+.index-platform {
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  border: 1px solid var(--landing-border);
+  border-radius: .85rem;
+  background: var(--landing-surface);
+  box-shadow: 0 10px 28px rgb(31 41 51 / 4%);
 }
+.index-platform-mobile { margin-top: 4rem; }
+.index-platform-icon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: .7rem;
+  color: var(--landing-red-dark);
+  background: var(--landing-tint);
+}
+.index-page .index-platform h3 { margin: 1.3rem 0 .6rem; font-size: 1.25rem; }
+.index-platform-anchor {
+  position: absolute;
+  right: -5px;
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--landing-red-dark);
+}
+.index-platform-mobile .index-platform-anchor { left: -5px; right: auto; }
 
-.index-audience-grid article svg {
-  margin-bottom: 1rem;
+.index-plans {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+  align-items: center;
+  gap: clamp(4rem, 9vw, 8rem);
 }
-
-.index-closing {
-  margin-top: 3.5rem;
-  background: var(--landing-background);
-  text-align: center;
+.index-plans .index-heading { margin: 0; text-align: left; background: transparent; }
+.index-plan-card {
+  position: relative;
+  padding: clamp(1.75rem, 4vw, 2.75rem);
+  border: 1px solid var(--landing-border);
+  border-top: 3px solid var(--landing-red-dark);
+  border-radius: .85rem;
+  background: var(--landing-surface);
+  box-shadow: 0 12px 32px rgb(31 41 51 / 5%);
 }
-
-.index-closing p {
-  margin: 0 0 1.25rem;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.index-endpoint {
-  width: 1px;
-  height: 1px;
-  margin: 2.5rem auto 0;
-}
+.index-plan-anchor { position: absolute; left: -1px; top: 2rem; width: 2px; height: 2px; }
+.index-page .index-plan-card h3 { margin: 0 0 1.25rem; font-size: 1.2rem; }
+.index-plan-price { margin: 0; font-size: clamp(2.75rem, 5vw, 4rem); font-weight: 800; letter-spacing: -.06em; line-height: 1.1; }
+.index-plan-price span { color: var(--landing-slate); font-size: 1rem; font-weight: 500; letter-spacing: 0; }
+.index-plan-tax, .index-plan-note { color: var(--landing-slate); font-size: .8rem; line-height: 1.6; }
+.index-plan-tax { margin: .5rem 0 0; }
+.index-plan-card ul { display: grid; gap: .85rem; padding: 1.5rem 0; margin: 1.5rem 0 0; border-top: 1px solid var(--landing-border); list-style: none; }
+.index-plan-card li { display: flex; align-items: flex-start; gap: .7rem; color: var(--landing-slate); font-size: .92rem; line-height: 1.55; }
+.index-plan-card li svg { flex: none; margin-top: .15rem; color: var(--landing-red-dark); }
+.index-plan-note { margin: 0 0 1.4rem; }
+.index-plan-card .p-button { width: 100%; justify-content: center; }
 
 .index-footer {
   display: flex;
@@ -560,6 +575,8 @@
   .index-benefits-section { grid-template-columns: 1fr; gap: 2.5rem; }
   .index-benefits-section .index-heading { grid-column: 1; grid-row: 1; padding-left: 1rem; }
   .index-benefits { grid-column: 1; grid-row: 2; }
+  .index-platform-scene { gap: 5rem; }
+  .index-plans { gap: 3rem; }
 }
 
 @media (max-width: 640px) {
@@ -572,8 +589,9 @@
   .index-nav {
     order: 3;
     width: 100%;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 2rem;
+    gap: 0 1.25rem;
   }
 
   .index-hero {
@@ -603,10 +621,14 @@
     font-size: 0.65rem;
   }
 
-  .index-audience-grid {
+  .index-platform-scene {
     grid-template-columns: 1fr;
     gap: 1.5rem;
+    padding-left: 2rem;
   }
+  .index-platform-mobile { margin-top: 0; }
+  .index-platform-anchor { left: -5px; right: auto; }
+  .index-plans { grid-template-columns: 1fr; gap: 2.5rem; padding-left: 2rem; }
 
   .index-ecosystem {
     grid-template-columns: 1fr;
@@ -614,7 +636,6 @@
     padding: 1rem 1.5rem;
   }
   .ecosystem-feature:nth-child(n) { grid-column: 1; grid-row: auto; }
-  .index-audience-grid article:nth-child(2) { margin-top: 0; }
 
   .index-heading {
     margin-bottom: 2rem;
@@ -626,14 +647,6 @@
 
   .index-benefits-section { padding-top: 2rem; }
 
-  .index-audience .index-heading {
-    margin-left: 0;
-    text-align: center;
-  }
-
-  .index-audience-grid {
-    gap: 2rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

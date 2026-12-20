@@ -6,15 +6,6 @@
     preserveAspectRatio="none"
     aria-hidden="true"
   >
-    <g class="landing-journey-track">
-      <path v-if="geometry.track" :d="geometry.track" />
-      <path
-        v-for="segment in geometry.dashed"
-        :key="segment.index"
-        class="landing-journey-dashed"
-        :d="segment.path"
-      />
-    </g>
     <template v-for="(segment, i) in geometry.segments" :key="i">
       <mask
         v-if="segment.dashed"
@@ -31,7 +22,7 @@
           :d="segment.path"
           pathLength="1"
           stroke-dasharray="1"
-          :style="{ strokeDashoffset: 1 - segmentProgress(segment) }"
+          :style="{ strokeDashoffset: 1 - segmentProgress(i) }"
         />
       </mask>
       <path
@@ -46,12 +37,13 @@
         :d="segment.path"
         pathLength="1"
         stroke-dasharray="1"
-        :style="{ strokeDashoffset: 1 - segmentProgress(segment) }"
+        :style="{ strokeDashoffset: 1 - segmentProgress(i) }"
       />
     </template>
     <circle
       v-for="(point, i) in geometry.markers"
       :key="i"
+      v-show="i === 0 || progress >= 1"
       :cx="point.x"
       :cy="point.y"
     />
@@ -147,7 +139,9 @@ function calculateGeometry() {
     const elements = [target].flat().map(value => value?.$el ?? value).filter(Boolean)
     return elements.length ? [{ elements, options: { ...defaults, ...options } }] : []
   })
-  const targets = new Set(container ? [container, ...groups.flatMap(group => group.elements), ...groups.map(group => group.options.avoid).filter(Boolean)] : [])
+  const targets = new Set(container ? [container, ...groups.flatMap(group => group.elements),
+    ...groups.filter(group => group.options.platformEntry || group.options.platform || group.options.plan).flatMap(group => group.elements.map(element => element.parentElement)),
+    ...groups.map(group => group.options.avoid).filter(Boolean)] : [])
   for (const target of observed) {
     if (!targets.has(target)) resizeObserver.unobserve(target)
   }
@@ -168,7 +162,7 @@ function calculateGeometry() {
   const rows = groups.flatMap(({ elements, options }) => {
     const boxes = elements.map(element => {
       const rect = element.getBoundingClientRect()
-      const transform = getComputedStyle(options.feature || options.benefit ? element.parentElement : element).transform
+      const transform = getComputedStyle(options.feature || options.benefit || options.platform || options.platformEntry || options.plan ? element.parentElement : element).transform
       // Reveal and hover translations do not change the layout corridors.
       const shift = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42
       const left = rect.left - bounds.left
@@ -198,6 +192,45 @@ function calculateGeometry() {
     const previousRow = rows[i - 1]
     const previous = previousRow.boxes
     const { boxes: next, options } = rows[i]
+    const section = options.feature ? 'funciones' : options.benefit ? 'beneficios'
+      : options.platformEntry || options.platform ? 'plataformas' : options.plan ? 'planes' : null
+
+    if (options.platformEntry || options.platform || options.plan) {
+      const a = previous[0]
+      const b = next[0]
+      const to = { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 }
+      const web = groups.find(group => group.options.platformEntry).elements[0].parentElement.getBoundingClientRect()
+      const mobile = groups.find(group => group.options.platform).elements[0].parentElement.getBoundingClientRect()
+      const stacked = mobile.left < web.right
+      const axis = stacked ? web.left - bounds.left - 24 : (web.right + mobile.left) / 2 - bounds.left
+      const webBox = rows.find(row => row.options.platformEntry).boxes[0]
+      const mobileBox = rows.find(row => row.options.platform).boxes[0]
+      const webY = (webBox.top + webBox.bottom) / 2
+      const mobileY = (mobileBox.top + mobileBox.bottom) / 2
+      const add = points => {
+        const from = points[0]
+        const to = points.at(-1)
+        segments.push({ from, to, path: roundedRoute(points, options.curvature), dashed: options.dashed, section, index: segments.length })
+      }
+      if (options.platformEntry) {
+        const from = { x: (a.left + a.right) / 2, y: a.bottom }
+        const bendY = webY - web.height / 2 - 24
+        const junction = { x: axis, y: webY }
+        add([from, { x: from.x, y: bendY }, { x: axis, y: bendY }, junction])
+        add([junction, to])
+      } else if (options.platform) {
+        const from = { x: axis, y: webY }
+        const junction = { x: axis, y: mobileY }
+        add([from, junction])
+        add([junction, to])
+      } else {
+        const from = { x: axis, y: mobileY }
+        const bendY = mobileY + mobile.height / 2 + 24
+        const lane = to.x - 24
+        add([from, { x: axis, y: bendY }, { x: lane, y: bendY }, { x: lane, y: to.y }, to])
+      }
+      continue
+    }
 
     // Benefit icons share a vertical axis; their text sits outside the route.
     if (options.benefit || options.fromBenefit) {
@@ -209,10 +242,18 @@ function calculateGeometry() {
       let to
       let path
       if (previousRow.options.feature) {
-        from = { x: a.left, y: (a.top + a.bottom) / 2 }
         to = { x: bx, y: b.top }
-        // The outgoing lane follows the measured axis of the benefit icons.
-        path = roundedRoute([from, { x: bx, y: from.y }, to], options.curvature)
+        const earlier = rows[i - 2].boxes[0]
+        const stacked = Math.abs((earlier.left + earlier.right) / 2 - ax) < 1
+        if (stacked) {
+          from = { x: a.right, y: (a.top + a.bottom) / 2 }
+          const bendY = (a.contentBottom + b.top) / 2
+          path = roundedRoute([from, { x: bounds.width - inset, y: from.y },
+            { x: bounds.width - inset, y: bendY }, { x: bx, y: bendY }, to], options.curvature)
+        } else {
+          from = { x: a.left, y: (a.top + a.bottom) / 2 }
+          path = roundedRoute([from, { x: bx, y: from.y }, to], options.curvature)
+        }
       } else {
         from = { x: ax, y: a.bottom }
         to = { x: bx, y: b.top }
@@ -220,7 +261,7 @@ function calculateGeometry() {
           bottom: to.y, width: bounds.width, inset, boxes: [...previous, ...next] }
         path = connector(from, to, corridor, options)
       }
-      segments.push({ from, to, path, dashed: options.dashed, index: segments.length })
+      segments.push({ from, to, path, dashed: options.dashed, section, index: segments.length })
       continue
     }
 
@@ -246,13 +287,13 @@ function calculateGeometry() {
         points = [{ x: direction > 0 ? a.right : a.left, y: ac.y },
           { x: direction > 0 ? b.left : b.right, y: bc.y }]
       } else {
-        const rightward = bc.x < ac.x && Math.abs(bc.x - ac.x) > 1
+        const rightward = Math.abs(bc.x - ac.x) < 1 ? i % 2 === 0 : bc.x < ac.x
         const lane = rightward ? bounds.width - inset : inset
         points = [{ x: rightward ? a.right : a.left, y: ac.y }, { x: lane, y: ac.y },
           { x: lane, y: bc.y }, { x: rightward ? b.right : b.left, y: bc.y }]
       }
       const path = roundedRoute(points, options.curvature)
-      segments.push({ from: points[0], to: points.at(-1), path, dashed: options.dashed, index: segments.length })
+      segments.push({ from: points[0], to: points.at(-1), path, dashed: options.dashed, section, index: segments.length })
       continue
     }
 
@@ -268,7 +309,7 @@ function calculateGeometry() {
     function addSegment(from, to, top, bottom) {
       const corridor = { top, bottom, width: bounds.width, inset, boxes: [...previous, ...next] }
       const path = connector(from, to, corridor, options)
-      segments.push({ from, to, path, dashed: options.dashed, index: segments.length })
+      segments.push({ from, to, path, dashed: options.dashed, section, index: segments.length })
     }
 
     if (sources.length > 1 && destinations.length > 1) {
@@ -295,20 +336,13 @@ function calculateGeometry() {
     width: bounds.width,
     height: bounds.height,
     segments,
-    track: segments.filter(segment => !segment.dashed).map(segment => segment.path).join(' '),
-    dashed: segments.filter(segment => segment.dashed),
-    markers: [first, last],
-    start: Math.min(...segments.map(segment => segment.from.y)),
-    end: Math.max(...segments.map(segment => segment.to.y))
+    markers: [first, last]
   }
   scheduleProgress()
 }
 
-function segmentProgress({ from, to }) {
-  const { start, end } = geometry.value
-  const y = start + progress.value * (end - start)
-  if (Math.abs(to.y - from.y) < 1) return y >= from.y ? 1 : 0
-  return Math.max(0, Math.min(1, (y - from.y) / (to.y - from.y)))
+function segmentProgress(index) {
+  return Math.max(0, Math.min(1, progress.value * geometry.value.segments.length - index))
 }
 
 function scheduleGeometry() {
@@ -321,10 +355,14 @@ function updateProgress() {
     progress.value = 1
     return
   }
-  const rect = props.container.getBoundingClientRect()
-  const distance = Math.max(1, rect.height - window.innerHeight * 0.55)
-  const linear = Math.max(0, Math.min(1, (window.innerHeight - rect.top) / distance))
-  progress.value = linear ** 1.35
+  const plans = document.getElementById('planes')
+  const endScroll = Math.min(plans.getBoundingClientRect().top + window.scrollY - 32,
+    document.documentElement.scrollHeight - window.innerHeight)
+  const linear = Math.max(0, Math.min(1, window.scrollY / Math.max(1, endScroll)))
+  const section = window.location.hash.slice(1)
+  const sectionIndex = geometry.value ? geometry.value.segments.findLastIndex(segment => segment.section === section) : -1
+  const hashProgress = sectionIndex < 0 ? 0 : (sectionIndex + 1) / geometry.value.segments.length
+  progress.value = Math.max(progress.value, hashProgress, linear)
 }
 
 function scheduleProgress() {
@@ -338,6 +376,8 @@ onMounted(() => {
   resizeObserver = new ResizeObserver(scheduleGeometry)
   window.addEventListener('resize', scheduleGeometry)
   window.addEventListener('scroll', scheduleProgress, { passive: true })
+  window.addEventListener('hashchange', scheduleProgress)
+  document.fonts.addEventListener('loadingdone', scheduleGeometry)
   motion.addEventListener('change', scheduleProgress)
   scheduleGeometry()
 })
@@ -348,6 +388,8 @@ onBeforeUnmount(() => {
   resizeObserver.disconnect()
   window.removeEventListener('resize', scheduleGeometry)
   window.removeEventListener('scroll', scheduleProgress)
+  window.removeEventListener('hashchange', scheduleProgress)
+  document.fonts.removeEventListener('loadingdone', scheduleGeometry)
   motion.removeEventListener('change', scheduleProgress)
 })
 </script>
