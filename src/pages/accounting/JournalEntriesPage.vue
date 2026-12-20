@@ -371,12 +371,15 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Paginator from 'primevue/paginator'
 import Select from 'primevue/select'
+import Tooltip from 'primevue/tooltip'
 import { journalEntrySources, journalEntryStatuses } from '../../constants/accounting.constants'
 import { createJournalEntry, getAccounts, getJournalEntries, getJournalEntry, getJournalEntryDraft, getJournalEntryDrafts, getJournalEntryTemplate, previewJournalEntry, publishJournalEntry, reverseJournalEntry } from '../../services/accounting.service'
 import { clearSession } from '../../services/session.service'
 import { activeCompany } from '../../stores/company.store'
 import '../../assets/css/JournalEntriesPage.css'
 import { showSaved } from '../../stores/saveConfirmation.store'
+
+const vTooltip = Tooltip
 
 const statusLabels = Object.fromEntries(journalEntryStatuses.map(option => [option.value, option.label]))
 const sourceLabels = Object.fromEntries(journalEntrySources.map(option => [option.value, option.label]))
