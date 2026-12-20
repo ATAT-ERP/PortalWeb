@@ -37,21 +37,8 @@
             </Button>
           </form>
 
-          <div class="invoices-status-row">
-            <label class="invoices-status-label" for="invoice-status-filter">Estado</label>
-            <Select
-              input-id="invoice-status-filter"
-              v-model="applied.status"
-              class="invoices-status-select"
-              :options="statuses"
-              option-label="label"
-              option-value="value"
-              placeholder="Todos los estados"
-              show-clear
-              aria-label="Filtrar por estado"
-              panel-class="invoices-select-panel"
-              @update:modelValue="onStatusChange"
-            />
+          <div class="invoices-status-row" role="group" aria-label="Filtrar por estado">
+            <button v-for="status in statusSegments" :key="status.value ?? 'all'" type="button" class="invoices-status-segment" :class="{ 'is-active': applied.status === status.value }" :aria-pressed="applied.status === status.value" @click="setStatus(status.value)">{{ status.label }}</button>
           </div>
         </div>
 
@@ -66,17 +53,46 @@
         <p class="invoices-state invoices-state-hint">Ordenados por fecha de creación, del más reciente al más antiguo. Los filtros de fecha usan la fecha de emisión.</p>
         <p v-if="loadingInvoices" class="invoices-state" role="status">Cargando comprobantes...</p>
         <p v-else-if="listError" class="invoices-error" role="alert">{{ listError }}</p>
-        <div v-else class="invoices-table-wrap">
-          <DataTable :value="invoices" data-key="key" paginator :rows="rows" :first="first" :rows-per-page-options="[10, 25, 50]" scrollable scroll-height="flex" @page="onPage">
-            <template #empty>No se encontraron comprobantes.</template>
-            <Column header="Tipo"><template #body="{ data }"><Tag severity="secondary" :value="data.kind === 'invoice' ? data.record.invoice_type_display : creditTypeLabels[data.record.credit_note_type]" /></template></Column>
-            <Column header="Número"><template #body="{ data }">{{ data.kind === 'invoice' ? (data.record.formatted_number ?? 'Sin número') : (data.record.number === null ? 'Sin número' : `${pointNumber(data.record.point_of_sale)} - ${data.record.number}`) }}</template></Column>
-            <Column header="Fecha de emisión"><template #body="{ data }">{{ formatDate(data.record.issue_date) }}</template></Column>
-            <Column header="Receptor"><template #body="{ data }">{{ data.record.receiver_name ?? '—' }}</template></Column>
-            <Column header="Estado"><template #body="{ data }"><Tag :severity="statusSeverity[data.record.status]" :value="statusLabels[data.record.status]" /></template></Column>
-            <Column header="Total"><template #body="{ data }">{{ data.record.total }}</template></Column>
-            <Column header="Detalle"><template #body="{ data }"><Button type="button" class="invoices-view-btn" size="small" severity="secondary" outlined aria-label="Ver detalle" v-tooltip.top="'Ver detalle'" @click="openInvoice(data)"><template #icon><Eye :size="16" aria-hidden="true" /></template></Button></template></Column>
-          </DataTable>
+        <div v-else class="invoices-list-wrap" @scroll.passive="onListScroll">
+          <p v-if="!filteredInvoices.length" class="invoices-empty">No se encontraron comprobantes.</p>
+          <article v-for="row in visibleInvoices" :key="row.key" class="invoice-row" :class="[{ 'invoice-row-expanded': expandedKey === row.key }, `invoice-row-${row.kind}`]">
+            <button type="button" class="invoice-row-toggle" :aria-expanded="expandedKey === row.key" @click="toggleInvoice(row)">
+              <span class="invoice-row-kind-icon" :class="`invoice-row-kind-${row.kind}`" aria-hidden="true"><FileText v-if="row.kind === 'invoice'" :size="19" /><FileMinus v-else :size="19" /></span>
+              <span class="invoice-row-main"><strong>{{ row.record.receiver_name ?? 'Borrador sin receptor' }}</strong></span><span class="invoice-row-number"><span>{{ row.kind === 'invoice' ? row.record.invoice_type_display : creditTypeLabels[row.record.credit_note_type] }}</span><span>{{ recordNumber(row) }}</span></span>
+              <span class="invoice-row-date">{{ formatDate(row.record.issue_date) }}</span>
+              <Tag :severity="statusSeverity[row.record.status]" :value="statusLabels[row.record.status]" />
+              <strong class="invoice-row-total">{{ formatMoney(row.record.total) }}</strong>
+              <ChevronDown class="invoice-row-chevron" :class="{ 'is-open': expandedKey === row.key }" :size="18" aria-hidden="true" />
+            </button>
+            <section v-if="expandedKey === row.key" class="invoice-expanded" :aria-label="`Detalle ${recordNumber(row)}`">
+              <p v-if="loadingDetail" class="invoices-state" role="status">Cargando detalle...</p>
+              <p v-else-if="detailError" class="invoices-error" role="alert">{{ detailError }}</p>
+              <template v-else-if="invoice">
+                <div class="invoices-pdf-actions">
+                  <span v-if="invoice.status === 'draft'" class="invoices-state">PDF disponible después de emitir, si existe representación.</span>
+                  <template v-else>
+                    <span v-if="loadingRepresentation" class="invoices-state" role="status">Consultando PDF...</span>
+                    <span v-if="representationMissing" class="invoices-state">PDF aún no disponible.</span>
+                    <span v-if="representationError" class="invoices-error" role="alert">{{ representationError }}</span>
+                    <Button v-if="representation" type="button" class="invoices-icon-btn" severity="secondary" outlined aria-label="Descargar PDF" v-tooltip.top="'Descargar PDF'" :disabled="downloadingPdf" :loading="downloadingPdf" @click="downloadPdf"><Download :size="17" aria-hidden="true" /></Button>
+                    <Button v-else-if="generationState === 'pending'" type="button" class="invoices-icon-btn" aria-label="Generando PDF" v-tooltip.top="'Generando PDF'" :loading="true" disabled />
+                    <Button v-else-if="generationState === 'uncertain' || representationError" type="button" class="invoices-icon-btn" severity="secondary" outlined aria-label="Consultar estado del PDF" v-tooltip.top="'Consultar estado del PDF'" @click="loadRepresentation"><RefreshCw :size="17" aria-hidden="true" /></Button>
+                    <Button v-else-if="representationMissing" type="button" class="invoices-icon-btn" severity="secondary" outlined aria-label="Generar PDF" v-tooltip.top="'Generar PDF'" @click="generatePdf"><FilePlus :size="17" aria-hidden="true" /></Button>
+                  </template>
+                </div>
+                <div class="invoice-parties">
+                  <section class="invoice-detail-section"><h4>Emisor</h4><dl class="invoice-detail-grid"><div><dt>Razón social</dt><dd>{{ invoice.issuer_legal_name ?? '—' }}</dd></div><div><dt>CUIT</dt><dd>{{ invoice.issuer_tax_id ?? '—' }}</dd></div><div><dt>Domicilio</dt><dd>{{ invoice.issuer_address ?? '—' }}</dd></div><div><dt>Condición IVA</dt><dd>{{ invoice.issuer_vat_condition === null ? '—' : vatConditions[invoice.issuer_vat_condition] }}</dd></div><div><dt>Ingresos brutos</dt><dd>{{ invoice.issuer_gross_income || '—' }}</dd></div><div><dt>Inicio de actividad</dt><dd>{{ formatDate(invoice.issuer_activity_start_date) }}</dd></div></dl></section>
+                  <section class="invoice-detail-section"><h4>Receptor</h4><dl class="invoice-detail-grid"><div><dt>Nombre</dt><dd>{{ invoice.receiver_name ?? '—' }}</dd></div><div><dt>Documento</dt><dd>{{ invoice.receiver_document_type === null ? '—' : `${documentLabels[invoice.receiver_document_type]} ${invoice.receiver_document_number}` }}</dd></div><div><dt>Condición IVA</dt><dd>{{ invoice.receiver_vat_condition === null ? '—' : vatConditions[invoice.receiver_vat_condition] }}</dd></div><div><dt>Domicilio</dt><dd>{{ invoice.receiver_address ?? '—' }}</dd></div></dl></section>
+                </div>
+                <section class="invoice-detail-section"><h4>Datos del comprobante</h4><dl class="invoice-detail-grid"><div><dt>Punto de venta</dt><dd>{{ detailKind === 'invoice' ? invoice.point_of_sale_number : pointNumber(invoice.point_of_sale) }}</dd></div><template v-if="detailKind === 'invoice'"><div><dt>Concepto</dt><dd>{{ invoice.concept_display }}</dd></div><div><dt>Período de servicio</dt><dd>{{ formatDate(invoice.service_date_from) }} – {{ formatDate(invoice.service_date_to) }}</dd></div><div><dt>Vencimiento</dt><dd>{{ formatDate(invoice.due_date) }}</dd></div></template></dl></section>
+                <section v-if="detailKind === 'credit'" class="invoice-detail-section"><h4>Facturas asociadas</h4><DataTable :value="invoice.credit_note_invoices" scrollable><template #empty>Sin facturas asociadas.</template><Column field="invoice" header="ID de factura" /><Column header="Total acreditado"><template #body="{ data }">{{ formatMoney(data.total) }}</template></Column></DataTable></section>
+                <section class="invoice-detail-section"><h4>Ítems</h4><DataTable :value="detailKind === 'invoice' ? invoice.items : creditItems" scrollable><template #empty>Sin ítems.</template><Column v-if="detailKind === 'credit'" field="credit_note_invoice" header="ID de asociación" /><Column field="description" header="Descripción" /><Column header="Cantidad"><template #body="{ data }">{{ formatNumber(data.quantity) }}</template></Column><Column header="Precio unitario"><template #body="{ data }">{{ formatMoney(data.unit_price) }}</template></Column><Column header="Descuento"><template #body="{ data }">{{ formatNumber(data.discount) }} %</template></Column><Column header="Tratamiento"><template #body="{ data }">{{ treatments[data.tax_treatment] }}</template></Column><Column header="IVA"><template #body="{ data }">{{ data.vat_rate === null ? '—' : vatRates[data.vat_rate] }}</template></Column></DataTable></section>
+                <section v-if="detailKind === 'invoice' && invoice.taxes.length" class="invoice-detail-section"><h4>Tributos</h4><DataTable :value="invoice.taxes" scrollable><Column header="Tipo"><template #body="{ data }">{{ data.tax_type === 'vat' ? 'IVA' : data.tax_type }}</template></Column><Column header="Alícuota"><template #body="{ data }">{{ data.vat_rate === null ? '—' : vatRates[data.vat_rate] }}</template></Column><Column header="Base"><template #body="{ data }">{{ formatMoney(data.base_amount) }}</template></Column><Column header="Importe"><template #body="{ data }">{{ formatMoney(data.amount) }}</template></Column></DataTable></section>
+                <section class="invoice-detail-section"><h4>Importes</h4><dl class="invoice-detail-grid invoice-amount-grid"><div><dt>Neto gravado</dt><dd>{{ formatMoney(invoice.net_taxed) }}</dd></div><div><dt>{{ detailKind === 'invoice' && invoice.invoice_type === 11 ? 'Subtotal sin IVA discriminado' : 'Neto no gravado' }}</dt><dd>{{ formatMoney(invoice.net_untaxed) }}</dd></div><div><dt>Exento</dt><dd>{{ formatMoney(invoice.net_exempt) }}</dd></div><div><dt>IVA</dt><dd>{{ formatMoney(invoice.vat_amount) }}</dd></div><div class="invoice-amount-total"><dt>Total</dt><dd>{{ formatMoney(invoice.total) }}</dd></div></dl></section>
+              </template>
+            </section>
+          </article>
+          <p v-if="loadingMore" class="invoices-load-more" role="status">Cargando más comprobantes...</p>
         </div>
       </template>
     </section>
@@ -147,93 +163,7 @@
       </form>
     </Dialog>
 
-    <Dialog v-model:visible="detailVisible" modal :header="detailKind === 'invoice' ? 'Detalle de factura' : 'Detalle de nota de crédito'" :style="{ width: 'min(900px, 95vw)' }" @hide="closeDetail">
-      <p v-if="loadingDetail" class="invoices-state" role="status">Cargando detalle...</p>
-      <p v-else-if="detailError" class="invoices-error" role="alert">{{ detailError }}</p>
-      <div v-if="invoice" class="invoices-pdf-actions">
-        <p v-if="invoice.status === 'draft'" class="invoices-state">El PDF estará disponible para consulta después de la emisión, si existe una representación.</p>
-        <p v-else-if="loadingRepresentation" class="invoices-state" role="status">Consultando disponibilidad del PDF...</p>
-        <template v-else>
-          <p v-if="representationMissing" class="invoices-state">Este comprobante todavía no tiene una representación PDF.</p>
-          <p v-if="representationError" class="invoices-error" role="alert">{{ representationError }}</p>
-          <Button v-if="representation" type="button" severity="secondary" outlined :disabled="downloadingPdf" :loading="downloadingPdf" @click="downloadPdf"><Download :size="16" aria-hidden="true" /> Descargar PDF</Button>
-          <Button v-else-if="generationState === 'pending'" type="button" label="Generando PDF..." :loading="true" disabled />
-          <Button v-else-if="generationState === 'uncertain'" type="button" label="Consultar estado del PDF" severity="secondary" outlined @click="loadRepresentation" />
-          <Button v-else-if="representationMissing" type="button" label="Generar PDF" severity="secondary" outlined @click="generatePdf" />
-          <Button v-else-if="representationError" type="button" label="Reintentar consulta del PDF" severity="secondary" outlined @click="loadRepresentation" />
-        </template>
-      </div>
-      <div v-if="invoice && detailKind === 'invoice'" class="invoice-detail">
-        <h3>{{ invoice.invoice_type_display }} · {{ invoice.formatted_number ?? 'Sin número' }}</h3>
-        <dl class="invoice-detail-grid">
-          <div><dt>Estado</dt><dd><Tag :severity="statusSeverity[invoice.status]" :value="statusLabels[invoice.status]" /></dd></div>
-          <div><dt>Punto de venta</dt><dd>{{ invoice.point_of_sale_number }}</dd></div>
-          <div><dt>Fecha de emisión</dt><dd>{{ formatDate(invoice.issue_date) }}</dd></div>
-          <div><dt>Concepto</dt><dd>{{ invoice.concept_display }}</dd></div>
-          <div><dt>Servicio desde</dt><dd>{{ formatDate(invoice.service_date_from) }}</dd></div>
-          <div><dt>Servicio hasta</dt><dd>{{ formatDate(invoice.service_date_to) }}</dd></div>
-          <div><dt>Vencimiento</dt><dd>{{ formatDate(invoice.due_date) }}</dd></div>
-        </dl>
-        <h3>Receptor</h3>
-        <dl class="invoice-detail-grid">
-          <div><dt>Nombre</dt><dd>{{ invoice.receiver_name }}</dd></div>
-          <div><dt>Documento</dt><dd>{{ documentLabels[invoice.receiver_document_type] }} {{ invoice.receiver_document_number }}</dd></div>
-          <div><dt>Condición IVA</dt><dd>{{ vatConditions[invoice.receiver_vat_condition] }}</dd></div>
-          <div><dt>Domicilio</dt><dd>{{ invoice.receiver_address }}</dd></div>
-        </dl>
-        <h3>Emisor</h3>
-        <dl class="invoice-detail-grid">
-          <div><dt>Razón social</dt><dd>{{ invoice.issuer_legal_name ?? '—' }}</dd></div>
-          <div><dt>CUIT</dt><dd>{{ invoice.issuer_tax_id ?? '—' }}</dd></div>
-          <div><dt>Domicilio</dt><dd>{{ invoice.issuer_address ?? '—' }}</dd></div>
-          <div><dt>Condición IVA</dt><dd>{{ invoice.issuer_vat_condition === null ? '—' : vatConditions[invoice.issuer_vat_condition] }}</dd></div>
-          <div><dt>Ingresos brutos</dt><dd>{{ invoice.issuer_gross_income || '—' }}</dd></div>
-          <div><dt>Inicio de actividad</dt><dd>{{ formatDate(invoice.issuer_activity_start_date) }}</dd></div>
-        </dl>
-        <h3>Ítems</h3>
-        <DataTable :value="invoice.items" scrollable>
-          <template #empty>Sin ítems.</template>
-          <Column field="description" header="Descripción" /><Column field="quantity" header="Cantidad" /><Column field="unit_price" header="Precio unitario" /><Column field="discount" header="Descuento (%)" />
-          <Column header="Tratamiento"><template #body="{ data }">{{ treatments[data.tax_treatment] }}</template></Column>
-          <Column header="IVA"><template #body="{ data }">{{ data.vat_rate === null ? '—' : vatRates[data.vat_rate] }}</template></Column>
-        </DataTable>
-        <h3>Tributos</h3>
-        <DataTable :value="invoice.taxes" scrollable>
-          <template #empty>Sin tributos.</template>
-          <Column header="Tipo"><template #body="{ data }">{{ data.tax_type === 'vat' ? 'IVA' : data.tax_type }}</template></Column>
-          <Column header="Alícuota"><template #body="{ data }">{{ data.vat_rate === null ? '—' : vatRates[data.vat_rate] }}</template></Column>
-          <Column field="base_amount" header="Base" /><Column field="amount" header="Importe" />
-        </DataTable>
-        <h3>Importes</h3>
-        <dl class="invoice-detail-grid">
-          <div><dt>Neto gravado</dt><dd>{{ invoice.net_taxed }}</dd></div><div><dt>{{ invoice.invoice_type === 11 ? 'Subtotal sin IVA discriminado' : 'Neto no gravado' }}</dt><dd>{{ invoice.net_untaxed }}</dd></div>
-          <div><dt>Exento</dt><dd>{{ invoice.net_exempt }}</dd></div><div><dt>IVA</dt><dd>{{ invoice.vat_amount }}</dd></div><div><dt>Total</dt><dd>{{ invoice.total }}</dd></div>
-        </dl>
-      </div>
-      <div v-else-if="invoice" class="invoice-detail">
-        <h3>{{ creditTypeLabels[invoice.credit_note_type] }} · {{ invoice.number ?? 'Sin número' }}</h3>
-        <dl class="invoice-detail-grid">
-          <div><dt>Estado</dt><dd><Tag :severity="statusSeverity[invoice.status]" :value="statusLabels[invoice.status]" /></dd></div>
-          <div><dt>Punto de venta</dt><dd>{{ pointNumber(invoice.point_of_sale) }}</dd></div>
-          <div><dt>Fecha de emisión</dt><dd>{{ formatDate(invoice.issue_date) }}</dd></div>
-          <div><dt>Receptor</dt><dd>{{ invoice.receiver_name ?? '—' }}</dd></div>
-          <div><dt>Documento</dt><dd>{{ invoice.receiver_document_type === null ? '—' : documentLabels[invoice.receiver_document_type] + ' ' + invoice.receiver_document_number }}</dd></div>
-          <div><dt>Condición IVA</dt><dd>{{ invoice.receiver_vat_condition === null ? '—' : vatConditions[invoice.receiver_vat_condition] }}</dd></div>
-          <div><dt>Domicilio receptor</dt><dd>{{ invoice.receiver_address ?? '—' }}</dd></div>
-          <div><dt>Emisor</dt><dd>{{ invoice.issuer_legal_name ?? '—' }}</dd></div>
-          <div><dt>CUIT emisor</dt><dd>{{ invoice.issuer_tax_id ?? '—' }}</dd></div>
-          <div><dt>Domicilio emisor</dt><dd>{{ invoice.issuer_address ?? '—' }}</dd></div>
-          <div><dt>Condición IVA emisor</dt><dd>{{ invoice.issuer_vat_condition === null ? '—' : vatConditions[invoice.issuer_vat_condition] }}</dd></div>
-          <div><dt>Ingresos brutos</dt><dd>{{ invoice.issuer_gross_income || '—' }}</dd></div>
-          <div><dt>Inicio de actividad</dt><dd>{{ formatDate(invoice.issuer_activity_start_date) }}</dd></div>
-        </dl>
-        <h3>Facturas asociadas</h3>
-        <DataTable :value="invoice.credit_note_invoices" scrollable><template #empty>Sin facturas asociadas.</template><Column field="invoice" header="ID de factura" /><Column field="total" header="Total acreditado" /></DataTable>
-        <h3>Ítems</h3>
-        <DataTable :value="creditItems" scrollable><template #empty>Sin ítems.</template><Column field="credit_note_invoice" header="ID de asociación" /><Column field="description" header="Descripción" /><Column field="quantity" header="Cantidad" /><Column field="unit_price" header="Precio unitario" /><Column field="discount" header="Descuento (%)" /><Column header="Tratamiento"><template #body="{ data }">{{ treatments[data.tax_treatment] }}</template></Column><Column header="IVA"><template #body="{ data }">{{ data.vat_rate === null ? '—' : vatRates[data.vat_rate] }}</template></Column></DataTable>
-        <h3>Importes</h3><dl class="invoice-detail-grid"><div><dt>Neto gravado</dt><dd>{{ invoice.net_taxed }}</dd></div><div><dt>Neto no gravado</dt><dd>{{ invoice.net_untaxed }}</dd></div><div><dt>Exento</dt><dd>{{ invoice.net_exempt }}</dd></div><div><dt>IVA</dt><dd>{{ invoice.vat_amount }}</dd></div><div><dt>Total</dt><dd>{{ invoice.total }}</dd></div></dl>
-      </div>
-    </Dialog>
+
     <BackLink to="/billing" label="Volver a Facturación" />
   </div>
 </template>
@@ -242,7 +172,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import BackLink from '../../components/BackLink.vue'
-import { Check, Download, Eraser, Eye, FileText, Search, SlidersHorizontal, X } from '@lucide/vue'
+import { Check, ChevronDown, Download, Eraser, FileMinus, FilePlus, FileText, RefreshCw, Search, SlidersHorizontal, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
@@ -250,6 +180,7 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
+import Tooltip from 'primevue/tooltip'
 import { creditNoteTypes, invoiceTypes, taxTreatments, vatConditions as vatConditionOptions, vatRates as vatRateOptions } from '../../constants/billing.constants'
 import { generateCreditNoteRepresentation, generateInvoiceRepresentation, getCreditNote, getCreditNoteItems, getCreditNoteRepresentation, getCreditNotes, getInvoice, getInvoiceRepresentation, getInvoices, getPointsOfSale } from '../../services/billing.service'
 import { downloadDocument } from '../../services/document.service'
@@ -257,7 +188,10 @@ import { clearSession } from '../../services/session.service'
 import { activeCompany } from '../../stores/company.store'
 import '../../assets/css/InvoicesPage.css'
 
+const vTooltip = Tooltip
+
 const statuses = [{ label: 'Borrador', value: 'draft' }, { label: 'Emitida', value: 'issued' }, { label: 'Cancelada', value: 'cancelled' }]
+const statusSegments = [{ label: 'Todos', value: null }, { label: 'Emitidos', value: 'issued' }, { label: 'Borradores', value: 'draft' }]
 const statusLabels = Object.fromEntries(statuses.map(option => [option.value, option.label]))
 const statusSeverity = { draft: 'secondary', issued: 'success', cancelled: 'danger' }
 const creditTypeLabels = Object.fromEntries(creditNoteTypes.map(option => [option.value, option.label]))
@@ -296,15 +230,19 @@ const loadingDetail = ref(false)
 const listError = ref('')
 const pointsError = ref('')
 const detailError = ref('')
-const detailVisible = ref(false)
 const representation = ref(null)
 const loadingRepresentation = ref(false)
 const representationMissing = ref(false)
 const representationError = ref('')
 const downloadingPdf = ref(false)
 const pendingGenerations = reactive(new Map())
-const rows = ref(10)
-const first = ref(0)
+const expandedKey = ref(null)
+const visibleCount = ref(30)
+const loadingMore = ref(false)
+const hasMoreInvoices = ref(false)
+const hasMoreCredits = ref(false)
+const invoicePage = ref(1)
+const creditPage = ref(1)
 const generationKey = computed(() => invoice.value && activeCompany.value ? `${activeCompany.value.id}:${detailKind.value}:${invoice.value.id}` : '')
 const generationState = computed(() => pendingGenerations.get(generationKey.value))
 let listRequest = 0
@@ -312,6 +250,8 @@ let pointsRequest = 0
 let detailRequest = 0
 
 const detailKind = ref('invoice')
+const filteredInvoices = computed(() => invoices.value)
+const visibleInvoices = computed(() => filteredInvoices.value.slice(0, visibleCount.value))
 
 const draftTypeOptions = computed(() => {
   if (draft.documentKind === 'invoice') return invoiceTypes
@@ -368,7 +308,8 @@ const filterChips = computed(() => {
 })
 
 function resetListState() {
-  first.value = 0
+  visibleCount.value = 30
+  expandedKey.value = null
 }
 
 function syncQuickInput() {
@@ -399,9 +340,29 @@ function clearQuickInput() {
   quickInput.value = ''
 }
 
-function onStatusChange() {
+function setStatus(status) {
+  if (applied.status === status) return
+  applied.status = status
   resetListState()
   loadInvoices()
+}
+
+async function onListScroll(event) {
+  const element = event.currentTarget
+  if (element.scrollTop + element.clientHeight >= element.scrollHeight - 160) {
+    if (visibleCount.value < invoices.value.length) visibleCount.value += 30
+    else if ((hasMoreInvoices.value || hasMoreCredits.value) && !loadingMore.value) await loadMoreInvoices()
+  }
+}
+
+function pageRecords(result) {
+  return Array.isArray(result) ? { records: result, hasNext: false } : { records: result.results, hasNext: !!result.next }
+}
+
+function recordNumber(row) {
+  const record = row.record
+  if (row.kind === 'invoice') return record.formatted_number ?? 'Borrador sin número'
+  return record.number === null ? 'Borrador sin número' : `${pointNumber(record.point_of_sale)} - ${record.number}`
 }
 
 function openFilters() {
@@ -488,11 +449,6 @@ function removeChip(key) {
   applyFilters(next)
 }
 
-function onPage(event) {
-  first.value = event.first
-  rows.value = event.rows
-}
-
 function handleUnauthorized(error) {
   if (error.status !== 401 || error.code !== 'NEX-USR-010') return false
   clearSession()
@@ -505,7 +461,6 @@ watch(activeCompany, () => {
   quickInput.value = ''
   draftError.value = ''
   filtersVisible.value = false
-  detailVisible.value = false
   closeDetail()
   resetListState()
   loadInvoices()
@@ -519,15 +474,27 @@ onBeforeUnmount(() => { listRequest++; pointsRequest++; detailRequest++ })
  * @version 1.0
  * @author Agustin
  */
-async function loadInvoices() {
+async function loadInvoices(append = false) {
   const request = ++listRequest
-  invoices.value = []
+  if (!append) {
+    invoices.value = []
+    invoicePage.value = 1
+    creditPage.value = 1
+    hasMoreInvoices.value = false
+    hasMoreCredits.value = false
+  }
   listError.value = ''
   if (!activeCompany.value) { loadingInvoices.value = false; return }
-  loadingInvoices.value = true
+  if (append) loadingMore.value = true
+  else loadingInvoices.value = true
   try {
     const companyId = activeCompany.value.id
-    const [invoiceResult, creditResult] = await Promise.allSettled([getInvoices(companyId), getCreditNotes(companyId)])
+    const invoiceFilters = invoicePage.value > 1 ? { page: invoicePage.value } : {}
+    const creditFilters = creditPage.value > 1 ? { page: creditPage.value } : {}
+    const [invoiceResult, creditResult] = await Promise.allSettled([
+      append && !hasMoreInvoices.value ? Promise.resolve({ results: [], next: null }) : getInvoices(companyId, invoiceFilters),
+      append && !hasMoreCredits.value ? Promise.resolve({ results: [], next: null }) : getCreditNotes(companyId, creditFilters)
+    ])
     if (request !== listRequest) return
     const failures = [[invoiceResult, 'facturas'], [creditResult, 'notas de crédito']].filter(([result]) => result.status === 'rejected')
     if (failures.length) {
@@ -544,10 +511,17 @@ async function loadInvoices() {
     }
     const receiver = f.receiver.toLocaleLowerCase()
     const q = f.q.toLocaleLowerCase()
-    const rows = [
-      ...invoiceResult.value.map(record => ({ kind: 'invoice', key: `invoice-${record.id}`, record })),
-      ...creditResult.value.map(record => ({ kind: 'credit', key: `credit-${record.id}`, record }))
+    const invoicePageResult = pageRecords(invoiceResult.value)
+    const creditPageResult = pageRecords(creditResult.value)
+    hasMoreInvoices.value = invoicePageResult.hasNext
+    hasMoreCredits.value = creditPageResult.hasNext
+    if (invoicePageResult.hasNext) invoicePage.value++
+    if (creditPageResult.hasNext) creditPage.value++
+    const newRows = [
+      ...invoicePageResult.records.map(record => ({ kind: 'invoice', key: `invoice-${record.id}`, record })),
+      ...creditPageResult.records.map(record => ({ kind: 'credit', key: `credit-${record.id}`, record }))
     ]
+    const rows = append ? [...invoices.value, ...newRows] : newRows
     invoices.value = rows.filter(({ kind, record }) => {
       if (f.documentKind !== 'all' && kind !== f.documentKind) return false
       if (f.status && record.status !== f.status) return false
@@ -569,13 +543,18 @@ async function loadInvoices() {
       }
       return true
     }).sort((a, b) => Date.parse(b.record.created_at) - Date.parse(a.record.created_at) || b.record.id - a.record.id || a.kind.localeCompare(b.kind))
+    if (append) visibleCount.value = invoices.value.length
   } catch (error) {
     if (request === listRequest && !handleUnauthorized(error)) {
       listError.value = requestError(error, 'No se pudieron cargar los comprobantes. Intentá nuevamente.')
     }
   } finally {
-    if (request === listRequest) loadingInvoices.value = false
+    if (request === listRequest) { loadingInvoices.value = false; loadingMore.value = false }
   }
+}
+
+function loadMoreInvoices() {
+  return loadInvoices(true)
 }
 
 /**
@@ -611,7 +590,6 @@ async function openInvoice(row) {
   detailKind.value = kind
   invoice.value = null
   detailError.value = ''
-  detailVisible.value = true
   loadingDetail.value = true
   try {
     const companyId = activeCompany.value.id
@@ -626,6 +604,16 @@ async function openInvoice(row) {
   } finally {
     if (request === detailRequest) loadingDetail.value = false
   }
+}
+
+function toggleInvoice(row) {
+  if (expandedKey.value === row.key) {
+    expandedKey.value = null
+    closeDetail()
+    return
+  }
+  expandedKey.value = row.key
+  openInvoice(row)
 }
 
 /**
@@ -696,7 +684,7 @@ async function generatePdf() {
   representationError.value = ''
   try {
     const result = kind === 'invoice' ? await generateInvoiceRepresentation(companyId, id) : await generateCreditNoteRepresentation(companyId, id)
-    if (request === detailRequest && detailVisible.value) {
+    if (request === detailRequest) {
       representation.value = result
       representationMissing.value = false
       pendingGenerations.delete(key)
@@ -727,7 +715,7 @@ async function downloadPdf() {
   representationError.value = ''
   try {
     const result = await downloadDocument(fileId)
-    if (request !== detailRequest || !detailVisible.value) return
+    if (request !== detailRequest) return
     const link = window.document.createElement('a')
     link.href = result.url
     window.document.body.append(link)
@@ -781,8 +769,18 @@ function requestError(error, fallback) {
  * @author Agustin
  */
 function formatDate(value) {
-  if (value === null) return '—'
+  if (!value) return '—'
   const [year, month, day] = value.split('-')
   return `${day}/${month}/${year}`
+}
+
+const moneyFormat = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+function formatMoney(value) {
+  return value === null || value === undefined ? '—' : moneyFormat.format(value)
+}
+
+function formatNumber(value) {
+  return new Intl.NumberFormat('es-AR', { maximumFractionDigits: 20 }).format(value)
 }
 </script>

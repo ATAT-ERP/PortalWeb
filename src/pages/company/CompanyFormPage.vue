@@ -79,8 +79,6 @@
               <span v-if="serverErrors.tax_id || (touched.tax_id && taxIdError)" class="company-field-error" role="alert">
                 {{ serverErrors.tax_id || taxIdError }}
               </span>
-              <span v-if="taxLookupMessage" class="company-field-hint" role="status">{{ taxLookupMessage }}</span>
-              <span class="company-field-hint">Opcional. No constituye una verificación oficial (ARCA).</span>
             </div>
           </div>
         </section>
@@ -256,7 +254,6 @@ import { Building2, Info, Mail, MapPin, Save, UserRound, X } from '@lucide/vue'
 import Tooltip from 'primevue/tooltip'
 import { createCompany, updateCompany, getCompanyById } from '../../services/company.service'
 import { clearSession } from '../../services/session.service'
-import { useTaxLookup } from '../../composables/useTaxLookup'
 import { addCompany } from '../../stores/company.store'
 import { showSaved } from '../../stores/saveConfirmation.store'
 import '../../assets/css/CompanyFormPage.css'
@@ -296,25 +293,6 @@ const fiscalPending = ref(false)
 // Se incrementa cuando se guarda el perfil fiscal; los puntos de venta lo usan para volver a comprobar si faltaba
 const fiscalSavedCount = ref(0)
 
-const { state: taxLookupState } = useTaxLookup({
-  cuit: () => form.value.tax_id,
-  enabled: () => !isEditing.value,
-  fields: {
-    legal_name: { get: () => form.value.legal_name, set: value => { form.value.legal_name = value }, empty: '' },
-  },
-  onUnauthorized: error => {
-    if (error.status !== 401 || error.code !== 'NEX-USR-010') return false
-    clearSession(); router.push('/login'); return true
-  },
-})
-
-const taxLookupMessage = computed(() => {
-  if (!taxLookupState.value) return ''
-  if (taxLookupState.value === 'loading') return 'Consultando datos fiscales...'
-  if (taxLookupState.value === 'success') return 'Datos fiscales consultados.'
-  return 'No se pudieron obtener datos fiscales. Podés completarlos manualmente.'
-})
-
 const fieldsDisabled = computed(() => isSaving.value || isLoading.value)
 const saveLabel = computed(() => (isSaving.value ? 'Guardando...' : isEditing.value ? 'Guardar cambios' : 'Crear compañía'))
 
@@ -329,7 +307,7 @@ const nameError = computed(() => {
 
 const taxIdError = computed(() => {
   const value = form.value.tax_id.replace(/[\s.\-]/g, '')
-  if (!value) return ''
+  if (!form.value.tax_id.trim()) return ''
   if (!/^\d{11}$/.test(value)) return 'El CUIT debe tener 11 dígitos.'
   return ''
 })
@@ -397,7 +375,7 @@ function buildPayload() {
     type: form.value.type,
     name: form.value.name.trim(),
     legal_name: optional(form.value.legal_name),
-    tax_id: optional(form.value.tax_id),
+    tax_id: form.value.tax_id.replace(/[\s.\-]/g, '') || null,
     email: optional(form.value.email),
     phone: optional(form.value.phone),
     address_street: optional(form.value.address_street),

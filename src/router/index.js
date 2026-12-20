@@ -110,15 +110,12 @@ const router = createRouter({
   ]
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach((to) => {
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
 
   if (requiresAuth && !getAccessToken()) {
-    next('/login')
-    return
+    return '/login'
   }
-
-  next()
 })
 
 export default router

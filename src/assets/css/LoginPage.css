@@ -11,7 +11,6 @@
   --landing-ink: #1F2933;
   --landing-red: #D36A73;
   --landing-red-dark: #A63D46;
-  --landing-background: #F7F7F5;
   --landing-surface: #FFFFFF;
   --landing-border: color-mix(in srgb, var(--landing-slate) 18%, transparent);
 
@@ -24,12 +23,6 @@
   overflow: hidden;
   padding: 1.5rem;
   font-family: 'Manrope', sans-serif;
-
-  background-color: var(--landing-background);
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--landing-slate) 5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--landing-slate) 5%, transparent) 1px, transparent 1px);
-  background-size: 56px 56px;
 }
 
 .login-bg-grid {
@@ -129,6 +122,7 @@
 
 .login-back-link:focus-visible,
 .login-submit-button:focus-visible,
+.login-google-button:focus-visible,
 .login-toggle-password:focus-visible,
 .login-forgot-link:focus-visible {
   outline: 2px solid var(--landing-red-dark);
@@ -319,6 +313,40 @@
   cursor: not-allowed;
   opacity: 0.6;
 }
+
+.login-method-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--landing-slate);
+  font-size: 0.85rem;
+}
+
+.login-method-divider::before,
+.login-method-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--landing-border);
+}
+
+.login-google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.65rem;
+  border: 1px solid #747775;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #1f1f1f;
+  font: 500 0.875rem 'Manrope', sans-serif;
+  cursor: pointer;
+}
+
+.login-google-button:hover:not(:disabled) { background: #f8f9fa; }
+.login-google-button:disabled { cursor: not-allowed; opacity: 0.6; }
 
 .login-links {
   display: flex;

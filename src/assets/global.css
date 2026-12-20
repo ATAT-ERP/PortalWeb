@@ -39,6 +39,13 @@
   --color-navigation-surface: rgba(255, 255, 255, 0.08);
   --color-navigation-danger-background: rgba(202, 103, 113, 0.16);
 
+  /* Cuadrícula de fondo */
+  --grid-background: #f7f7f5;
+  --grid-line-color: #3b4f5e;
+  --grid-line-opacity: 5%;
+  --grid-size: 56px;
+  --grid-line-width: 1px;
+
   /* Fondos decorativos */
   --color-background-accent-soft: #f5e9eb;
   --color-background-highlight-soft: #e1e6e8;
@@ -67,4 +74,15 @@ body {
   html {
     scroll-behavior: auto;
   }
+}
+
+.app-shell,
+.index-page,
+.login-screen,
+.register-screen {
+  background-color: var(--grid-background);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--grid-line-color) var(--grid-line-opacity), transparent) var(--grid-line-width), transparent var(--grid-line-width)),
+    linear-gradient(90deg, color-mix(in srgb, var(--grid-line-color) var(--grid-line-opacity), transparent) var(--grid-line-width), transparent var(--grid-line-width));
+  background-size: var(--grid-size) var(--grid-size);
 }

@@ -1,5 +1,6 @@
 const SESSION_KEY = 'atat_session'
 const ACTIVE_COMPANY_KEY = 'active_company_id'
+export const GOOGLE_AUTH_STORAGE_KEY = 'atat_google_auth'
 
 /**
  * Guarda la sesión bajo la key `atat_session` de sessionStorage.
@@ -40,6 +41,14 @@ export function getSession() {
 export function clearSession() {
   sessionStorage.removeItem(SESSION_KEY)
   sessionStorage.removeItem(ACTIVE_COMPANY_KEY)
+  clearGoogleVerifier()
+}
+
+export function clearGoogleVerifier() {
+  for (let i = sessionStorage.length - 1; i >= 0; i--) {
+    const key = sessionStorage.key(i)
+    if (key.startsWith(GOOGLE_AUTH_STORAGE_KEY) && key.endsWith('-code-verifier')) sessionStorage.removeItem(key)
+  }
 }
 
 /**

@@ -1,222 +1,71 @@
 <template>
   <div class="dashboard">
-    <header class="dashboard-header">
-      <h1>Panel de trabajo</h1>
-    </header>
-
-    <div class="dashboard-row dashboard-top-row">
-      <section class="dashboard-panel dashboard-company" aria-labelledby="active-company-title">
-        <div class="dashboard-section-header">
-          <span class="dashboard-icon"><Building2 :size="20" aria-hidden="true" /></span>
-          <h2 id="active-company-title">Empresa activa</h2>
-        </div>
-        <p v-if="isLoadingCompanies" class="dashboard-state" role="status">Cargando compañías...</p>
-        <p v-else-if="companiesError" class="dashboard-error" role="alert">No se pudieron cargar las compañías.</p>
-        <template v-else>
-          <template v-if="activeCompany">
-            <p class="dashboard-company-name">{{ activeCompany.name }}</p>
-            <dl class="dashboard-company-details">
-              <div v-if="activeCompany.type"><dt>Tipo de actividad</dt><dd>{{ activeCompany.type === 'organization' ? 'Organización' : 'Autónomo / individual' }}</dd></div>
-              <div v-if="activeCompany.tax_id"><dt>CUIT</dt><dd>{{ activeCompany.tax_id }}</dd></div>
-            </dl>
-          </template>
-          <p v-else class="dashboard-state">{{ companies.length ? 'Seleccioná una compañía desde la barra lateral.' : 'Todavía no tenés compañías registradas.' }}</p>
-        </template>
+    <header class="dashboard-header"><div class="heading"><h1>Panel de trabajo</h1><span v-if="scope === 'company' && activeCompany" class="heading-company">{{ activeCompany.name }}</span></div><div class="context" role="group" aria-label="Contexto del panel"><button :class="{ selected: scope === 'general' }" :aria-pressed="scope === 'general'" title="Vista general" aria-label="Vista general" @click="scope = 'general'"><Layers :size="19" /></button><button :class="{ selected: scope === 'company' }" :aria-pressed="scope === 'company'" :disabled="!activeCompany" title="Empresa activa" aria-label="Empresa activa" @click="scope = 'company'"><Building2 :size="19" /></button></div></header>
+    <div class="dashboard-grid"><div class="dashboard-column">
+      <section v-if="scope === 'general'" class="panel companies-panel"><header><h2>Seguimiento de empresas <small v-if="summary">{{ summary.totals.active_companies }}</small></h2><RouterLink to="/companies" title="Abrir compañías" aria-label="Abrir compañías"><Building2 :size="19" /></RouterLink></header>
+        <p v-if="summaryLoading" role="status">Cargando empresas...</p><p v-else-if="summaryError" role="alert">No se pudo cargar el resumen. <button class="retry" title="Reintentar" aria-label="Reintentar resumen" @click="loadSummary"><RefreshCw :size="17" /></button></p><div v-else-if="!summary.companies.length" class="empty-state"><Building2 :size="23" /><strong>No hay empresas activas</strong><RouterLink to="/companies" title="Abrir compañías" aria-label="Abrir compañías"><ArrowUpRight :size="18" /></RouterLink></div>
+        <div v-else class="table-scroll"><table><thead><tr><th>Empresa</th><th class="danger"><span class="metric"><AlertTriangle :size="15" /><strong>{{ summary.totals.overdue }}</strong></span>Vencidos</th><th><span class="metric"><CalendarDays :size="15" /><strong>{{ summary.totals.upcoming }}</strong></span>Próximos</th><th><span class="metric"><Receipt :size="15" /><strong>{{ billingTotal }}</strong></span>Comprobantes en borrador</th><th><span class="metric"><BookOpen :size="15" /><strong>{{ summary.totals.journal_entries_draft }}</strong></span>Asientos en borrador</th></tr></thead><tbody><tr v-for="company in sortedCompanies" :key="company.id"><th><span class="dashboard-company-name"><Building2 :size="16" />{{ company.name }}</span></th><td :class="{ danger: company.overdue }"><button @click="navigate(company, '/deadlines')">{{ company.overdue }}</button></td><td><button @click="navigate(company, '/deadlines')">{{ company.upcoming }}</button></td><td><button v-if="company.documents_draft !== null" @click="navigate(company, '/billing/invoices')">{{ company.documents_draft }}</button><span v-else>No disponible</span></td><td><button @click="navigate(company, '/accounting/journal-entries')">{{ company.journal_entries_draft }}</button></td></tr></tbody></table></div>
+        <p v-if="summary && summary.billing_coverage.status === 'partial'" class="note">Subtotal de comprobantes: {{ summary.billing_coverage.companies_available }} de {{ summary.billing_coverage.companies_considered }} empresas con perfil fiscal.</p>
       </section>
-
-      <section class="dashboard-panel dashboard-pulse" aria-labelledby="management-pulse-title">
-          <header class="dashboard-pulse-header">
-            <div class="dashboard-pulse-title">
-              <span class="dashboard-pulse-icon" aria-hidden="true"><Activity :size="17" /></span>
-              <h2 id="management-pulse-title">Pulso de gestión</h2>
-            </div>
-            <span class="dashboard-pulse-scope">Vista global</span>
-          </header>
-
-          <p v-if="isLoadingManagementPulse" class="dashboard-pulse-state" role="status">Cargando indicadores...</p>
-          <div v-else-if="managementPulseError" class="dashboard-pulse-error" role="alert">
-            <span>No se pudo cargar el pulso de gestión.</span>
-            <button type="button" class="dashboard-pulse-retry" @click="loadManagementPulse">Reintentar</button>
-          </div>
-          <div v-else-if="managementPulse" class="dashboard-pulse-content">
-            <RouterLink
-              to="/deadlines"
-              class="dashboard-pulse-overdue"
-              :class="{ 'has-overdue': managementPulse.overdue > 0 }"
-              title="Abrir Vencimientos"
-            >
-              <template v-if="managementPulse.overdue">
-                <span class="dashboard-pulse-overdue-icon" aria-hidden="true"><AlertTriangle :size="18" /></span>
-                <span class="dashboard-pulse-overdue-copy">
-                  <strong>{{ managementPulse.overdue }} {{ managementPulse.overdue === 1 ? 'vencimiento atrasado' : 'vencimientos atrasados' }}</strong>
-                  <span>Requieren tu atención</span>
-                </span>
-              </template>
-              <span v-else class="dashboard-pulse-all-clear">Todo al día</span>
-            </RouterLink>
-
-            <div class="dashboard-pulse-secondary">
-              <div class="dashboard-pulse-metric">
-                <span class="dashboard-pulse-metric-value"><Building2 :size="15" aria-hidden="true" /><strong>{{ managementPulse.clients }}</strong></span>
-                <span>Clientes</span>
-              </div>
-              <div class="dashboard-pulse-metric">
-                <span class="dashboard-pulse-metric-value"><ClipboardList :size="15" aria-hidden="true" /><strong>{{ managementPulse.pending }}</strong></span>
-                <span>Pendientes</span>
-              </div>
-              <div class="dashboard-pulse-metric">
-                <span class="dashboard-pulse-metric-value"><CalendarDays :size="15" aria-hidden="true" /><strong>{{ managementPulse.upcoming }}</strong></span>
-                <span>Próximos 7 días</span>
-              </div>
-            </div>
-          </div>
+      <section v-if="scope === 'company'" class="panel billing-panel"><header><h2>Facturación mensual</h2><RouterLink to="/billing" title="Abrir facturación" aria-label="Abrir facturación"><Receipt :size="19" /></RouterLink></header><p v-if="analyticsLoading">Cargando facturación...</p><p v-else-if="analyticsError" role="alert">No se pudo cargar el análisis. <button class="retry" title="Reintentar" aria-label="Reintentar análisis" @click="loadAnalytics"><RefreshCw :size="17" /></button></p><div v-else-if="analytics.monthly_billing === null" class="empty-state"><Receipt :size="23" /><strong>Facturación no disponible</strong><span>La empresa no tiene perfil fiscal.</span></div><div v-else-if="!currencies.length" class="empty-state chart-empty"><ChartNoAxesCombined :size="24" /><strong>Sin movimientos en los últimos seis meses</strong></div><template v-else><label v-if="currencies.length > 1">Moneda <select v-model="currency"><option v-for="item in currencies" :key="item">{{ item }}</option></select></label><div class="billing-values"><span>Emitido · 6 meses <strong>{{ money(monthTotals.invoices) }}</strong></span><span>Notas de crédito <strong>{{ money(monthTotals.notes) }}</strong></span><span>Ajustado <strong>{{ money(monthTotals.adjusted) }}</strong></span></div><div class="chart-area"><Line :data="billingChart" :options="lineOptions" /></div></template></section>
+      <section v-if="scope === 'general'" class="panel activity-panel"><header><h2>Actividad operativa</h2></header><p v-if="analyticsLoading">Cargando actividad...</p><p v-else-if="analyticsError" role="alert">No se pudo cargar la actividad. <button class="retry" title="Reintentar" aria-label="Reintentar análisis" @click="loadAnalytics"><RefreshCw :size="17" /></button></p><template v-else><div class="legend"><span><i class="swatch primary"></i>Comprobantes: {{ activityBillingLabel }}</span><span><i class="swatch secondary"></i>Asientos: {{ activityEntries }}</span></div><p v-if="analytics.billing_coverage.status === 'partial'" class="note">Comprobantes: subtotal de {{ analytics.billing_coverage.companies_available }} de {{ analytics.billing_coverage.companies_considered }} empresas.</p><div v-if="!activityEntries && activityBillingLabel === '0'" class="empty-state chart-empty"><ChartNoAxesCombined :size="23" /><strong>Sin actividad en el período</strong></div><div v-else class="chart-area"><Bar :data="activityChart" :options="barOptions" /></div></template></section>
+      <section v-if="scope === 'company'" class="panel documents-panel"><header><h2>Documentos recientes</h2><RouterLink to="/documents" title="Abrir Cloud" aria-label="Abrir Cloud"><Cloud :size="19" /></RouterLink></header><p v-if="summaryLoading">Cargando documentos...</p><p v-else-if="summaryError" role="alert">No se pudieron cargar los documentos. <button class="retry" title="Reintentar" aria-label="Reintentar resumen" @click="loadSummary"><RefreshCw :size="17" /></button></p><div v-else-if="!summary.recent_documents.length" class="empty-state"><Cloud :size="23" /><strong>No hay documentos recientes</strong></div><ul v-else class="documents"><li v-for="doc in summary.recent_documents" :key="doc.id"><component :is="fileIcon(doc)" :size="19" /><div><strong>{{ doc.name || doc.original_name }}</strong><span v-if="scope === 'general'">{{ doc.company__name }}</span></div><time :datetime="doc.created_at">{{ dateTime(doc.created_at) }}</time><button v-if="previewSupported(doc)" title="Previsualizar" :aria-label="`Previsualizar ${doc.original_name}`" @click="preview(doc)"><Eye :size="18" /></button><button title="Descargar" :aria-label="`Descargar ${doc.original_name}`" @click="download(doc)"><Download :size="18" /></button></li></ul><p v-if="documentError" role="alert">{{ documentError }}</p></section>    </div><div class="dashboard-column">
+      <section v-if="scope === 'company'" class="panel pending-panel"><header><h2>Trabajo pendiente</h2></header><p v-if="summaryLoading" role="status">Cargando pendientes...</p><p v-else-if="summaryError" role="alert">No se pudieron cargar los pendientes. <button class="retry" title="Reintentar" aria-label="Reintentar pendientes" @click="loadSummary"><RefreshCw :size="17" /></button></p><div v-else class="pending-list"><RouterLink to="/billing/invoices"><Receipt :size="19" /><strong>{{ summary.totals.documents_draft === null ? 'No disponible' : summary.totals.documents_draft }}</strong><span>Comprobantes en borrador</span><ArrowUpRight :size="17" /></RouterLink><RouterLink to="/accounting/journal-entries"><BookOpen :size="19" /><strong>{{ summary.totals.journal_entries_draft }}</strong><span>Asientos en borrador</span><ArrowUpRight :size="17" /></RouterLink></div></section>
+      <section class="panel deadlines-panel"><header><h2>Vencimientos</h2><RouterLink to="/deadlines" title="Abrir vencimientos" aria-label="Abrir vencimientos"><CalendarDays :size="19" /></RouterLink></header>
+      <div class="deadline-part"><h3>Estado del mes</h3><p v-if="analyticsLoading">Cargando estado...</p><p v-else-if="analyticsError" role="alert">No se pudo cargar el estado. <button class="retry" title="Reintentar" aria-label="Reintentar análisis" @click="loadAnalytics"><RefreshCw :size="17" /></button></p><div v-else-if="!deadlineTotal" class="empty-state"><CalendarDays :size="23" /><strong>No hay vencimientos en el mes</strong></div><template v-else><p class="note">{{ shortDate(analytics.deadlines.start) }} – {{ shortDate(analytics.deadlines.end) }}</p><div v-if="deadlineValues.filter(value => value > 0).length === 1" class="single-status"><i class="swatch" :style="{ background: deadlineColors[deadlineValues.findIndex(value => value > 0)] }"></i><strong>{{ deadlineTotal }}</strong> {{ deadlineLabels[deadlineValues.findIndex(value => value > 0)] }}</div><div v-else class="donut-layout"><div class="donut-area chart-area"><Doughnut :data="donutChart" :options="donutOptions" /><strong class="donut-total">{{ deadlineTotal }}</strong></div><ul class="donut-legend"><li v-for="(label, index) in deadlineLabels" :key="label"><i class="swatch" :style="{ background: deadlineColors[index] }"></i>{{ label }} <strong>{{ deadlineValues[index] }}</strong></li></ul></div></template></div>
+      <div class="deadline-part"><h3>Próximos vencimientos</h3><p v-if="summaryLoading">Cargando vencimientos...</p><p v-else-if="summaryError" role="alert">No se pudieron cargar. <button class="retry" title="Reintentar" aria-label="Reintentar resumen" @click="loadSummary"><RefreshCw :size="17" /></button></p><div v-else-if="!summary.upcoming_deadlines.length" class="empty-state"><CalendarDays :size="23" /><strong>No hay próximos vencimientos</strong></div><div v-else class="timeline"><div v-for="group in deadlineGroups" :key="group.date" class="timeline-group"><time :datetime="group.date">{{ shortDate(group.date) }}</time><ul><li v-for="item in group.items" :key="item.id"><strong>{{ item.name }}</strong><span>{{ item.company__name }}</span></li></ul></div></div></div>
       </section>
+      <section v-if="scope === 'general'" class="panel documents-panel"><header><h2>Documentos recientes</h2><RouterLink to="/documents" title="Abrir Cloud" aria-label="Abrir Cloud"><Cloud :size="19" /></RouterLink></header><p v-if="summaryLoading">Cargando documentos...</p><p v-else-if="summaryError" role="alert">No se pudieron cargar los documentos. <button class="retry" title="Reintentar" aria-label="Reintentar resumen" @click="loadSummary"><RefreshCw :size="17" /></button></p><div v-else-if="!summary.recent_documents.length" class="empty-state"><Cloud :size="23" /><strong>No hay documentos recientes</strong></div><ul v-else class="documents"><li v-for="doc in summary.recent_documents" :key="doc.id"><component :is="fileIcon(doc)" :size="19" /><div><strong>{{ doc.name || doc.original_name }}</strong><span v-if="scope === 'general'">{{ doc.company__name }}</span></div><time :datetime="doc.created_at">{{ dateTime(doc.created_at) }}</time><button v-if="previewSupported(doc)" title="Previsualizar" :aria-label="`Previsualizar ${doc.original_name}`" @click="preview(doc)"><Eye :size="18" /></button><button title="Descargar" :aria-label="`Descargar ${doc.original_name}`" @click="download(doc)"><Download :size="18" /></button></li></ul><p v-if="documentError" role="alert">{{ documentError }}</p></section>    </div>
     </div>
-
-    <div class="dashboard-row dashboard-bottom-row">
-      <section class="dashboard-panel dashboard-recent" aria-labelledby="recent-documents-title">
-        <div class="dashboard-section-header">
-          <span class="dashboard-icon"><History :size="20" aria-hidden="true" /></span>
-          <h2 id="recent-documents-title">Archivos recientes</h2>
-        </div>
-        <p v-if="isLoadingCompanies || isLoadingDocuments" class="dashboard-state" role="status">Cargando documentos...</p>
-        <p v-else-if="companiesError" class="dashboard-state">No se pudo obtener la empresa activa.</p>
-        <p v-else-if="!activeCompany" class="dashboard-state">Seleccioná una compañía para ver sus documentos.</p>
-        <p v-else-if="documentsError" class="dashboard-error" role="alert">No se pudieron cargar los documentos. Intentá nuevamente desde Cloud.</p>
-        <p v-else-if="!documents.length" class="dashboard-state">Todavía no hay documentos en esta compañía.</p>
-        <ul v-else class="dashboard-documents">
-          <li v-for="document in documents.slice(0, 3)" :key="document.id">
-            <span class="dashboard-file-icon" :class="`dashboard-file-${fileType(document.original_name)}`">
-              <component :is="fileIcons[fileType(document.original_name)]" :size="18" aria-hidden="true" />
-            </span>
-            <div class="dashboard-file-name" tabindex="0"><strong :title="document.name || document.original_name">{{ document.name || document.original_name }}</strong><span v-if="document.original_name && document.original_name !== document.name" :title="document.original_name">{{ document.original_name }}</span></div>
-            <time :datetime="document.created_at">{{ formatDate(document.created_at) }}</time>
-          </li>
-        </ul>
-      </section>
-
-      <section class="dashboard-panel dashboard-quick" aria-labelledby="quick-links-title">
-        <div class="dashboard-quick-header">
-          <LayoutGrid :size="20" aria-hidden="true" />
-          <h2 id="quick-links-title">Accesos rápidos</h2>
-        </div>
-        <div class="dashboard-links">
-          <RouterLink v-for="item in quickLinks" :key="item.to" :to="item.to" class="dashboard-link">
-            <component :is="item.icon" :size="30" :stroke-width="2.25" aria-hidden="true" />
-            <strong>{{ item.label }}</strong>
-          </RouterLink>
-        </div>
-      </section>
-    </div>
+    <dialog ref="previewDialog" @close="closePreview"><header><strong>Vista previa</strong><button @click="previewDialog.close()" aria-label="Cerrar vista previa">Cerrar</button></header><p v-if="previewError" role="alert">{{ previewError }}</p><p v-else-if="!previewUrl">Cargando vista previa...</p><iframe v-else :src="previewUrl" title="Vista previa del documento"></iframe></dialog>
   </div>
 </template>
-
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { Activity, AlertTriangle, BookOpen, Building2, CalendarDays, ClipboardList, Cloud, File, FileImage, FileSpreadsheet, FileText, History, LayoutGrid, ListTree, Receipt } from '@lucide/vue'
-import { getCompanies } from '../../services/company.service'
-import { getDeadlines } from '../../services/deadline.service'
-import { getDocuments } from '../../services/document.service'
+import { AlertTriangle, ArrowUpRight, BookOpen, Building2, CalendarDays, ChartNoAxesCombined, Cloud, Download, Eye, File, FileImage, FileSpreadsheet, FileText, Layers, Receipt, RefreshCw } from '@lucide/vue'
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, PointElement, LineElement, ArcElement, Tooltip, Filler } from 'chart.js'
+import { Bar, Doughnut, Line } from 'vue-chartjs'
+import { getDashboardSummary, getDashboardAnalytics } from '../../services/dashboard.service'
+import { downloadDocument, getDocumentBlob } from '../../services/document.service'
 import { clearSession } from '../../services/session.service'
-import { activeCompany, companies, companiesError, isLoadingCompanies } from '../../stores/company.store'
+import { activeCompany, companies, selectCompany } from '../../stores/company.store'
 import '../../assets/css/HomePage.css'
-
-const router = useRouter()
-const quickLinks = [
-  { label: 'Cloud', to: '/documents', icon: Cloud },
-  { label: 'Vencimientos', to: '/deadlines', icon: CalendarDays },
-  { label: 'Compañías', to: '/companies', icon: Building2 },
-  { label: 'Facturación', to: '/billing', icon: Receipt },
-  { label: 'Plan de cuentas', to: '/accounting/chart-of-accounts', icon: ListTree },
-  { label: 'Libros y balances', to: '/accounting/reports', icon: BookOpen }
-]
-const fileIcons = { image: FileImage, pdf: FileText, spreadsheet: FileSpreadsheet, document: FileText, other: File }
-const documents = ref([])
-const isLoadingDocuments = ref(false)
-const documentsError = ref(false)
-const managementPulse = ref(null)
-const isLoadingManagementPulse = ref(false)
-const managementPulseError = ref(false)
-let documentLoadId = 0
-
-watch(() => activeCompany.value?.id, async (companyId) => {
-  const loadId = ++documentLoadId
-  documents.value = []
-  documentsError.value = false
-  isLoadingDocuments.value = Boolean(companyId)
-  if (!companyId) return
-
-  try {
-    const result = await getDocuments(companyId)
-    if (loadId === documentLoadId) documents.value = result
-  } catch (error) {
-    if (loadId !== documentLoadId) return
-    if (error.status === 401 && error.code === 'NEX-USR-010') {
-      clearSession()
-      router.push('/login')
-      return
-    }
-    documentsError.value = true
-  } finally {
-    if (loadId === documentLoadId) isLoadingDocuments.value = false
-  }
-}, { immediate: true })
-
-onMounted(loadManagementPulse)
-
-async function loadManagementPulse() {
-  isLoadingManagementPulse.value = true
-  managementPulseError.value = false
-  managementPulse.value = null
-
-  try {
-    const [companyList, deadlineList] = await Promise.all([
-      getCompanies('all'),
-      getDeadlines({ status: 'pending' })
-    ])
-    const pendingDeadlines = deadlineList.filter((deadline) => deadline.status === 'pending')
-    const today = new Date()
-    const lastUpcomingDate = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-    lastUpcomingDate.setDate(lastUpcomingDate.getDate() + 6)
-    const todayKey = localDateKey(today)
-    const lastUpcomingDateKey = localDateKey(lastUpcomingDate)
-
-    managementPulse.value = {
-      clients: companyList.length,
-      pending: pendingDeadlines.length,
-      overdue: pendingDeadlines.filter((deadline) => deadline.due_date < todayKey).length,
-      upcoming: pendingDeadlines.filter((deadline) => deadline.due_date >= todayKey && deadline.due_date <= lastUpcomingDateKey).length
-    }
-  } catch (error) {
-    if (error.status === 401 && error.code === 'NEX-USR-010') {
-      clearSession()
-      router.push('/login')
-      return
-    }
-    managementPulseError.value = true
-  } finally {
-    isLoadingManagementPulse.value = false
-  }
-}
-
-function localDateKey(date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function formatDate(value) {
-  return new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
-}
-
-function fileType(name) {
-  const extension = name.includes('.') ? name.split('.').pop().toLowerCase() : ''
-  if (['png', 'jpg', 'jpeg', 'webp'].includes(extension)) return 'image'
-  if (extension === 'pdf') return 'pdf'
-  if (['xls', 'xlsx', 'csv'].includes(extension)) return 'spreadsheet'
-  if (['doc', 'docx'].includes(extension)) return 'document'
-  return 'other'
-}
+ChartJS.register(CategoryScale, LinearScale, BarElement, PointElement, LineElement, ArcElement, Tooltip, Filler)
+const router = useRouter(), scope = ref('general'), summary = ref(null), analytics = ref(null), summaryLoading = ref(false), analyticsLoading = ref(false), summaryError = ref(false), analyticsError = ref(false), documentError = ref(''), currency = ref('')
+const previewDialog = ref(null), previewUrl = ref(''), previewError = ref('')
+let previewRequest = 0
+function previewSupported(doc) { return ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(doc.mime_type) }
+async function preview(doc) { const id = ++previewRequest; previewError.value = ''; previewUrl.value = ''; previewDialog.value.showModal(); try { const blob = await getDocumentBlob(doc.id, doc.mime_type); if (id === previewRequest) previewUrl.value = URL.createObjectURL(blob) } catch (error) { if (id === previewRequest) { handleAuth(error); previewError.value = 'No se pudo cargar la vista previa.' } } }
+function closePreview() { ++previewRequest; if (previewUrl.value) URL.revokeObjectURL(previewUrl.value); previewUrl.value = '' }
+let summaryRequest = 0, analyticsRequest = 0
+const companyId = computed(() => scope.value === 'company' ? activeCompany.value?.id : null)
+watch(activeCompany, (company) => { if (!company && scope.value === 'company') scope.value = 'general' })
+watch(companyId, () => { loadSummary(); loadAnalytics() }, { immediate: true })
+async function loadSummary() { const id = ++summaryRequest; summaryLoading.value = true; summaryError.value = false; summary.value = null; try { const result = await getDashboardSummary(companyId.value); if (id === summaryRequest) summary.value = result } catch (error) { if (id === summaryRequest) { summaryError.value = true; handleAuth(error) } } finally { if (id === summaryRequest) summaryLoading.value = false } }
+async function loadAnalytics() { const id = ++analyticsRequest; analyticsLoading.value = true; analyticsError.value = false; analytics.value = null; try { const result = await getDashboardAnalytics(companyId.value); if (id === analyticsRequest) { analytics.value = result; currency.value = result.monthly_billing?.[0]?.currency || '' } } catch (error) { if (id === analyticsRequest) { analyticsError.value = true; handleAuth(error) } } finally { if (id === analyticsRequest) analyticsLoading.value = false } }
+function handleAuth(error) { if (error.status === 401 && error.code === 'NEX-USR-010') { clearSession(); router.push('/login') } }
+function navigate(company, path) { const target = companies.value.find(item => item.id === company.id); if (!target) return; selectCompany(target); router.push(path) }
+async function download(doc) { documentError.value = ''; try { const { url } = await downloadDocument(doc.id); (() => { const link = document.createElement('a'); link.href = url; document.body.append(link); link.click(); link.remove() })() } catch (error) { handleAuth(error); documentError.value = 'No se pudo descargar el documento.' } }
+function fileIcon(doc) { const name = doc.original_name.toLowerCase(); if (doc.mime_type.startsWith('image/')) return FileImage; if (/\.(xlsx|xls|csv)$/.test(name)) return FileSpreadsheet; if (/\.(pdf|doc|docx|txt)$/.test(name)) return FileText; return File }
+const sortedCompanies = computed(() => [...summary.value.companies].sort ( (a,b) => b.overdue - a.overdue || b.upcoming - a.upcoming || a.name.localeCompare(b.name)))
+const billingTotal = computed(() => summary.value.billing_subtotal === null ? 'No disponible' : summary.value.billing_subtotal.documents_draft + (summary.value.billing_coverage.status === 'partial' ? ' (subtotal)' : ''))
+const deadlineGroups = computed(() => { const groups = []; for (const item of summary.value.upcoming_deadlines) { let group = groups[groups.length - 1]; if (!group || group.date !== item.due_date) { group = { date: item.due_date, items: [] }; groups.push(group) } group.items.push(item) } return groups })
+const shortDate = value => new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z'))
+const dateTime = value => new Intl.DateTimeFormat('es-AR', { dateStyle: 'short' }).format(new Date(value))
+const deadlineLabels = ['Completados', 'Próximos', 'Vencidos', 'Otros pendientes'], deadlineColors = ['#3b4f5e', '#8ca3b0', '#ca6771', '#c8d1d5']
+const deadlineValues = computed(() => { const d = analytics.value.deadlines; return [d.completed, d.upcoming, d.overdue, d.other_pending] })
+const deadlineTotal = computed(() => deadlineValues.value.reduce((a,b) => a+b, 0))
+const donutChart = computed(() => ({ labels: deadlineLabels, datasets: [{ data: deadlineValues.value, backgroundColor: deadlineColors, borderWidth: 2, borderColor: '#fff' }] }))
+const activityEntries = computed(() => analytics.value.weekly_activity.reduce((n,w) => n + w.journal_entries_posted, 0))
+const activityBillingLabel = computed(() => analytics.value.billing_coverage.status === 'unavailable' ? 'No disponible' : analytics.value.weekly_activity.reduce((n,w) => n + w.billing_subtotal.documents_issued, 0) + (analytics.value.billing_coverage.status === 'partial' ? ' (subtotal)' : ''))
+const activityChart = computed(() => ({ labels: analytics.value.weekly_activity.map(w => shortDate(w.start) + (w.in_progress ? ' · en curso' : '')), datasets: [{ label: analytics.value.billing_coverage.status === 'partial' ? 'Comprobantes (subtotal)' : 'Comprobantes', data: analytics.value.weekly_activity.map(w => w.billing_subtotal === null ? null : w.billing_subtotal.documents_issued), backgroundColor: '#3b4f5e', maxBarThickness: 24 }, { label: 'Asientos contabilizados', data: analytics.value.weekly_activity.map(w => w.journal_entries_posted), backgroundColor: '#9aadb7', maxBarThickness: 24 }] }))
+const currencies = computed(() => [...new Set((analytics.value.monthly_billing || []).map(row => row.currency))])
+const months = computed(() => analytics.value.monthly_billing.filter(row => row.currency === currency.value))
+const monthTotals = computed(() => months.value.reduce((a,row) => ({ invoices: a.invoices + Number(row.invoices_total), notes: a.notes + Number(row.credit_notes_total), adjusted: a.adjusted + Number(row.adjusted_total) }), { invoices: 0, notes: 0, adjusted: 0 }))
+const money = value => new Intl.NumberFormat('es-AR', { style: 'currency', currency: currency.value }).format(value)
+const billingChart = computed(() => ({ labels: months.value.map(row => new Intl.DateTimeFormat('es-AR', { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(new Date(row.month + 'T00:00:00Z'))), datasets: [{ label: 'Facturación ajustada', data: months.value.map(row => Number(row.adjusted_total)), borderColor: '#526c7b', backgroundColor: 'rgba(82,108,123,.12)', fill: true, tension: .25 }] }))
+const common = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { backgroundColor: '#3b4f5e', titleFont: { family: 'Arial' }, bodyFont: { family: 'Arial' } } } }
+const scales = { x: { grid: { display: false }, ticks: { color: '#3b4f5e' } }, y: { beginAtZero: true, grid: { color: 'rgba(59,79,94,.12)' }, ticks: { color: '#3b4f5e' } } }
+const barOptions = { ...common, scales: { ...scales, y: { ...scales.y, ticks: { ...scales.y.ticks, precision: 0 } } } }, lineOptions = { ...common, scales }, donutOptions = { ...common, cutout: '72%' }
 </script>

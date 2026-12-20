@@ -11,8 +11,11 @@
   "dependencies": {
     "@lucide/vue": "^1.33.0",
     "@primevue/themes": "4.2.5",
+    "@supabase/supabase-js": "^2.120.1",
+    "chart.js": "^4.6.3",
     "primevue": "4.2.5",
     "vue": "^3.5.40",
+    "vue-chartjs": "^5.3.7",
     "vue-router": "^5.2.0"
   },
   "devDependencies": {

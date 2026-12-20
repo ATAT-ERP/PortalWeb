@@ -34,6 +34,46 @@ Los paths de este documento son los que se pasan a `api.js`; por eso no incluyen
 
 ## Sesión
 
+### Acceso con Google en PortalWeb
+
+PortalWeb inicia Google OAuth con Supabase Auth mediante el SDK oficial y PKCE.
+Supabase devuelve a `/login` un código de un solo uso que el SDK intercambia por
+una sesión. Antes de guardarla, PortalWeb consulta `GET /users/me/` con el
+Bearer obtenido; NexusBack valida la identidad y el perfil activo y aplica sus
+reglas existentes. PortalWeb conserva `id`, tokens y vencimiento en
+`atat_session`, igual que el login tradicional. No enlaza cuentas por correo.
+
+El SDK guarda temporalmente el verificador PKCE en `sessionStorage`, sin guardar
+otra sesión ni renovar tokens automáticamente. El código se elimina de la URL
+antes de intercambiarlo; un error requiere iniciar otro intento. El cierre de
+sesión sigue usando `POST /users/logout/` de NexusBack con alcance local y la
+limpieza habitual de PortalWeb. Como en el login tradicional, no hay renovación
+automática: al vencer el token, la API rechaza las solicitudes y se debe iniciar
+sesión nuevamente. Las membresías se comprueban al acceder a cada recurso.
+
+Configurar `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` con la URL y
+clave publicable/anon del mismo proyecto que usa NexusBack, en el entorno de
+compilación de Vite/Render. No utilizar claves secretas ni de servicio. En
+Supabase Auth → URL Configuration agregar `http://localhost:5173/login` y
+`https://<dominio-publico-de-PortalWeb>/login`; el dominio público real no está
+documentado en este repositorio. En Auth → Providers → Google habilitar el
+proveedor con sus credenciales OAuth existentes. En Google Cloud registrar como
+URI de redirección autorizada el callback exacto que muestra Supabase para ese
+proyecto (`https://<proyecto>.supabase.co/auth/v1/callback` para el dominio
+estándar), y habilitar cuentas de prueba si corresponde. Conservar las URLs y
+credenciales de Android. Verificar CORS del origen de PortalWeb en NexusBack y
+que el hosting sirva la SPA en `/login`.
+
+La clave publicable está diseñada para distribuirse, pero antes de habilitar el
+acceso debe comprobarse en el proyecto Supabase que las tablas, vistas, funciones
+y Storage no permitan acceso directo a datos de negocio por permisos o políticas
+RLS para los roles `anon` y `authenticated`. El repositorio no demuestra la
+configuración efectiva del proyecto. La API de negocio sigue siendo NexusBack.
+En una comprobación del proyecto configurado localmente en NexusBack, la clave
+publicable permitió consultar anónimamente registros de `public.users`. Esta
+exposición debe corregirse y verificarse antes de habilitar el flujo; también
+deben revisarse los accesos del rol `authenticated` y de los demás recursos.
+
 ### Login
 
 ```text
@@ -65,14 +105,14 @@ Login no devuelve el perfil completo. El campo `id` permite consultar posteriorm
 
 ### Estado en PortalWeb
 
-La única integración users conectada a UI es el login:
+El login por correo usa el siguiente flujo:
 
 ```text
 LoginPage → userService.login(email, password) → POST /api/users/login/
           → sessionService.saveSession(response) → /home
 ```
 
-PortalWeb guarda la respuesta de sesión sin perfil en `sessionStorage`. No ejecuta `GET /users/<id>/` como parte del login.
+PortalWeb guarda la respuesta de sesión sin perfil en `sessionStorage`. El login tradicional no consulta el perfil durante el ingreso; el login con Google consulta `/users/me/` para validar el Bearer y su UUID antes de guardar la sesión.
 
 ### Logout
 
@@ -84,6 +124,9 @@ PortalWeb guarda la respuesta de sesión sin perfil en `sessionStorage`. No ejec
 | --- | --- | --- | --- | --- |
 | Registro | POST | `/users/register/` | Pública | 201, `{ id }` |
 | Login | POST | `/users/login/` | Pública | 200, sesión |
+| Perfil propio | GET | `/users/me/` | Bearer | 200, `User` |
+| Nonce Google | POST | `/users/login/google/nonce/` | Pública | 200, `{ nonce, expires_in }` |
+| Login Google | POST | `/users/login/google/` | Pública | 200, sesión |
 | Logout | POST | `/users/logout/` | Bearer | 204 |
 | Cambio de contraseña | POST | `/users/password/change/` | Bearer | 204 |
 | Listado | GET | `/users/` | System admin | 200, `User[]` |
@@ -94,6 +137,10 @@ PortalWeb guarda la respuesta de sesión sin perfil en `sessionStorage`. No ejec
 | Activación | POST | `/users/<uuid>/activate/` | System admin | 200, `User` |
 | Desactivación | POST | `/users/<uuid>/deactivate/` | System admin | 200, `User` |
 | Administración global | POST | `/users/<uuid>/system-admin/` | System admin | 200, `User` |
+
+Los dos endpoints Google de esta tabla permanecen en NexusBack, pero PortalWeb ya
+no los consume. Su retirada está pendiente de validar el acceso OAuth real y sus
+consumidores.
 
 ### Register
 

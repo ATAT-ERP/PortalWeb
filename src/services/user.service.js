@@ -25,6 +25,11 @@ export function getById(id) {
   return api.get(`/users/${id}/`, { auth: true })
 }
 
+/** Consulta el perfil correspondiente al Bearer recién obtenido. */
+export function getMe(accessToken) {
+  return api.get('/users/me/', { headers: { Authorization: `Bearer ${accessToken}` } })
+}
+
 /**
  * Cierra la sesión remota asociada al token.
  *

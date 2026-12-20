@@ -127,8 +127,13 @@ export function issueInvoice(companyId, invoiceId) {
  * @version 1.0
  * @author Agustin
  */
-export function getCreditNotes(companyId) {
-  return api.get(`/billing/companies/${encodeURIComponent(companyId)}/credit-notes/`, { auth: true })
+export function getCreditNotes(companyId, filters = {}) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== '' && value !== null) params.set(key, value)
+  }
+  const query = params.toString()
+  return api.get(`/billing/companies/${encodeURIComponent(companyId)}/credit-notes/${query ? `?${query}` : ''}`, { auth: true })
 }
 
 /**

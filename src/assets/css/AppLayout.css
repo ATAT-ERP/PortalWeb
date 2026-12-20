@@ -10,7 +10,6 @@
   --rail-dropdown-shadow: 0 10px 25px -5px color-mix(in srgb, var(--color-text-primary) 25%, transparent);
 
   min-height: 100vh;
-  background: var(--color-background);
 }
 
 .sidebar {
