@@ -11,7 +11,6 @@
   --landing-ink: #1F2933;
   --landing-red: #D36A73;
   --landing-red-dark: #A63D46;
-  --landing-background: #F7F7F5;
   --landing-surface: #FFFFFF;
   --landing-border: color-mix(in srgb, var(--landing-slate) 18%, transparent);
 
@@ -24,12 +23,6 @@
   overflow: hidden;
   padding: 1.5rem;
   font-family: 'Manrope', sans-serif;
-
-  background-color: var(--landing-background);
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--landing-slate) 5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--landing-slate) 5%, transparent) 1px, transparent 1px);
-  background-size: 56px 56px;
 }
 
 .login-bg-grid {
