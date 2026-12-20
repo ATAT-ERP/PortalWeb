@@ -120,6 +120,25 @@ function connector(from, to, corridor, options) {
   return `${start} V ${bendY - radius} Q ${from.x} ${bendY} ${from.x + turn} ${bendY} H ${to.x - turn} Q ${to.x} ${bendY} ${to.x} ${bendY + radius} V ${to.y}`
 }
 
+// Rounded orthogonal routes also support horizontal and upward-facing stops.
+function roundedRoute(points, curvature) {
+  let path = `M ${points[0].x} ${points[0].y}`
+  for (let i = 1; i < points.length - 1; i++) {
+    const before = points[i - 1]
+    const corner = points[i]
+    const after = points[i + 1]
+    const incoming = Math.hypot(corner.x - before.x, corner.y - before.y)
+    const outgoing = Math.hypot(after.x - corner.x, after.y - corner.y)
+    const radius = Math.min(curvature, incoming / 2, outgoing / 2)
+    if (!radius) continue
+    const start = { x: corner.x + (before.x - corner.x) * radius / incoming, y: corner.y + (before.y - corner.y) * radius / incoming }
+    const end = { x: corner.x + (after.x - corner.x) * radius / outgoing, y: corner.y + (after.y - corner.y) * radius / outgoing }
+    path += ` L ${start.x} ${start.y} Q ${corner.x} ${corner.y} ${end.x} ${end.y}`
+  }
+  const last = points.at(-1)
+  return `${path} L ${last.x} ${last.y}`
+}
+
 function calculateGeometry() {
   geometryFrame = 0
   const container = props.container
@@ -128,7 +147,7 @@ function calculateGeometry() {
     const elements = [target].flat().map(value => value?.$el ?? value).filter(Boolean)
     return elements.length ? [{ elements, options: { ...defaults, ...options } }] : []
   })
-  const targets = new Set(container ? [container, ...groups.flatMap(group => group.elements)] : [])
+  const targets = new Set(container ? [container, ...groups.flatMap(group => group.elements), ...groups.map(group => group.options.avoid).filter(Boolean)] : [])
   for (const target of observed) {
     if (!targets.has(target)) resizeObserver.unobserve(target)
   }
@@ -149,12 +168,14 @@ function calculateGeometry() {
   const rows = groups.flatMap(({ elements, options }) => {
     const boxes = elements.map(element => {
       const rect = element.getBoundingClientRect()
-      const transform = getComputedStyle(element).transform
+      const transform = getComputedStyle(options.feature || options.benefit ? element.parentElement : element).transform
       // Reveal and hover translations do not change the layout corridors.
       const shift = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42
       const left = rect.left - bounds.left
       const top = rect.top - bounds.top - shift
-      return { left, right: left + rect.width, top, bottom: top + rect.height }
+      const article = options.feature || options.benefit ? element.parentElement.getBoundingClientRect() : null
+      return { left, right: left + rect.width, top, bottom: top + rect.height,
+        contentBottom: article ? article.bottom - bounds.top - shift : top + rect.height }
     }).filter(box => box.right > box.left && box.bottom > box.top)
       .sort((a, b) => a.top - b.top || a.left - b.left)
 
@@ -174,8 +195,66 @@ function calculateGeometry() {
 
   const segments = []
   for (let i = 1; i < rows.length; i++) {
-    const previous = rows[i - 1].boxes
+    const previousRow = rows[i - 1]
+    const previous = previousRow.boxes
     const { boxes: next, options } = rows[i]
+
+    // Benefit icons share a vertical axis; their text sits outside the route.
+    if (options.benefit || options.fromBenefit) {
+      const a = previous[0]
+      const b = next[0]
+      const ax = (a.left + a.right) / 2
+      const bx = (b.left + b.right) / 2
+      let from
+      let to
+      let path
+      if (previousRow.options.feature) {
+        from = { x: a.left, y: (a.top + a.bottom) / 2 }
+        to = { x: bx, y: b.top }
+        // The outgoing lane follows the measured axis of the benefit icons.
+        path = roundedRoute([from, { x: bx, y: from.y }, to], options.curvature)
+      } else {
+        from = { x: ax, y: a.bottom }
+        to = { x: bx, y: b.top }
+        const corridor = { top: options.fromBenefit ? a.contentBottom : from.y,
+          bottom: to.y, width: bounds.width, inset, boxes: [...previous, ...next] }
+        path = connector(from, to, corridor, options)
+      }
+      segments.push({ from, to, path, dashed: options.dashed, index: segments.length })
+      continue
+    }
+
+    // Feature stops use icon edges: horizontal on a row and a clear side lane
+    // between rows. `avoid` identifies the heading above the first icon.
+    if (options.feature || options.fromFeature) {
+      const a = previous[0]
+      const b = next[0]
+      const ac = { x: (a.left + a.right) / 2, y: (a.top + a.bottom) / 2 }
+      const bc = { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 }
+      let points
+      if (!previousRow.options.feature) {
+        const heading = options.avoid.getBoundingClientRect()
+        const bendY = (a.bottom + markerRadius + heading.top - bounds.top) / 2
+        points = [{ x: ac.x, y: a.bottom + markerRadius }, { x: ac.x, y: bendY },
+          { x: inset, y: bendY }, { x: inset, y: bc.y }, { x: b.left, y: bc.y }]
+      } else if (options.fromFeature) {
+        const bendY = (a.contentBottom + b.top) / 2
+        points = [{ x: a.left, y: ac.y }, { x: inset, y: ac.y },
+          { x: inset, y: bendY }, { x: bc.x, y: bendY }, { x: bc.x, y: b.top }]
+      } else if (Math.abs(ac.y - bc.y) < 1) {
+        const direction = Math.sign(bc.x - ac.x)
+        points = [{ x: direction > 0 ? a.right : a.left, y: ac.y },
+          { x: direction > 0 ? b.left : b.right, y: bc.y }]
+      } else {
+        const rightward = bc.x < ac.x && Math.abs(bc.x - ac.x) > 1
+        const lane = rightward ? bounds.width - inset : inset
+        points = [{ x: rightward ? a.right : a.left, y: ac.y }, { x: lane, y: ac.y },
+          { x: lane, y: bc.y }, { x: rightward ? b.right : b.left, y: bc.y }]
+      }
+      const path = roundedRoute(points, options.curvature)
+      segments.push({ from: points[0], to: points.at(-1), path, dashed: options.dashed, index: segments.length })
+      continue
+    }
 
     const sources = previous.map(box => ({
       x: (box.left + box.right) / 2,
@@ -228,6 +307,7 @@ function calculateGeometry() {
 function segmentProgress({ from, to }) {
   const { start, end } = geometry.value
   const y = start + progress.value * (end - start)
+  if (Math.abs(to.y - from.y) < 1) return y >= from.y ? 1 : 0
   return Math.max(0, Math.min(1, (y - from.y) / (to.y - from.y)))
 }
 
