@@ -149,6 +149,9 @@
               <p class="deadlines-task-company">{{ companyName(deadline.company) }}</p>
               <p v-if="deadline.period" class="deadlines-task-period">Período: {{ deadline.period }}</p>
               <div class="deadlines-task-actions">
+                <Button v-tooltip.top="'Agregar a Google Calendar'" as="a" :href="googleCalendarUrl(deadline)" target="_blank" rel="noopener noreferrer" class="task-action task-action-edit" size="small" severity="secondary" text aria-label="Agregar a Google Calendar" title="Agregar a Google Calendar">
+                  <CalendarDays :size="16" aria-hidden="true" />
+                </Button>
                 <Button type="button" class="task-action task-action-edit" size="small" severity="secondary" text :disabled="isSaving || editingLoading" :aria-label="`Editar ${deadline.name}`" :title="canWrite(deadline) ? 'Editar tarea' : 'Consultar tarea; la compañía está inactiva'" @click="openEdit(deadline)">
                   <Pencil :size="16" aria-hidden="true" />
                 </Button>
@@ -237,6 +240,7 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Textarea from 'primevue/textarea'
+import Tooltip from 'primevue/tooltip'
 import BackLink from '../../components/BackLink.vue'
 import { getCompanies } from '../../services/company.service'
 import { createDeadline, deleteDeadline, getDeadline, getDeadlines, patchDeadline, updateDeadline } from '../../services/deadline.service'
@@ -244,6 +248,7 @@ import { clearSession } from '../../services/session.service'
 import { showSaved } from '../../stores/saveConfirmation.store'
 import '../../assets/css/DeadlinesPage.css'
 
+const vTooltip = Tooltip
 const router = useRouter()
 const route = useRoute()
 const deadlines = ref([])
@@ -464,6 +469,24 @@ function dateKey(date) {
 function dateFromKey(value) {
   const [year, month, day] = value.split('-').map(Number)
   return new Date(year, month - 1, day)
+}
+
+function googleCalendarUrl(deadline) {
+  const [year, month, day] = deadline.due_date.split('-').map(Number)
+  const end = new Date(0)
+  end.setUTCFullYear(year, month - 1, day + 1)
+  const endDate = `${String(end.getUTCFullYear()).padStart(4, '0')}${String(end.getUTCMonth() + 1).padStart(2, '0')}${String(end.getUTCDate()).padStart(2, '0')}`
+  const company = companies.value.find((item) => item.id === deadline.company)
+  const description = ['Vencimiento registrado en A.T.A.T.']
+  if (company && company.name) description.push(`Compañía: ${company.name}`)
+  if (deadline.period) description.push(`Período: ${deadline.period}`)
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: deadline.name,
+    dates: `${deadline.due_date.replaceAll('-', '')}/${endDate}`,
+    details: description.join('\n')
+  })
+  return `https://calendar.google.com/calendar/render?${params}`
 }
 
 function openCreate() {
