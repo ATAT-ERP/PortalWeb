@@ -69,6 +69,7 @@ NexusBack debe estar disponible y permitir por CORS el origen de PortalWeb. Pod�
 - **Mi cuenta:** consulta del perfil, edición de nombre y apellido y cambio de contraseña.
 - **Compañías:** listado, búsqueda, creación, edición y selección de la compañía activa.
 - **Documentos:** carga, listado, búsqueda por nombre y descarga para la compañía activa.
+- **Vencimientos:** seguimiento de tareas y creación de eventos en Google Calendar mediante un enlace; el usuario confirma el guardado en Google Calendar y no existe sincronización automática.
 
 La sesión se guarda por pestaña en `sessionStorage`. Las rutas privadas requieren un token y los servicios consumen la API con autenticación Bearer, sin renovación automática.
 
